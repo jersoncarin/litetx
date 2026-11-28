@@ -39,5 +39,6 @@
 #define MSP2_LTX_SIM_CONTROL     0x4C10 /* handled by the virtual target only */
 #define MSP2_LTX_SAVE_FLASH      0x4C11
 #define MSP2_LTX_FINDER          0x4C12 /* [on], reply [on] */
+#define MSP2_LTX_TELEMETRY       0x4C13 /* [clear?], reply ltx_telem_state_t */
 
 #endif /* LTX_MSP_IDS_H */

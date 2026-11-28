@@ -16,6 +16,7 @@ import { AppVersion } from './components/AppVersion';
 import { WarningBanner } from './components/WarningBanner';
 import { CurvesPage } from './pages/CurvesPage';
 import { ElrsPage } from './pages/ElrsPage';
+import { TelemetryPage } from './pages/TelemetryPage';
 import { SystemPage } from './pages/SystemPage';
 import { SideTabs } from './components/SideTabs';
 import { StartupWarningsPanel } from './components/StartupWarningsPanel';
@@ -37,6 +38,8 @@ export function App() {
     modelCfg,
     modelNames,
     elrsLua,
+    telemetry,
+    setTelemetry,
     cmdModalField,
     setCmdModalField,
     calSaving,
@@ -211,6 +214,15 @@ export function App() {
                     setNotice={setNotice}
                   />
                 </div>
+              )}
+
+              {activePage === 'telemetry' && status && (
+                <TelemetryPage
+                  status={status}
+                  telemetry={telemetry}
+                  setTelemetry={setTelemetry}
+                  sendMspV2={sendMspV2}
+                />
               )}
 
               {(activePage === 'sound' ||

@@ -19,12 +19,27 @@ void ltx_reset_link(ltx_core_t *core)
 {
     core->telem.connected = 0;
     core->telem.signal_bars = 0;
+    core->telem.active_antenna = 0;
     core->telem.uplink_lq = 0;
     core->telem.downlink_lq = 0;
     core->telem.uplink_rssi_dbm = 0;
+    core->telem.uplink_rssi1_dbm = 0;
+    core->telem.uplink_rssi2_dbm = 0;
     core->telem.downlink_rssi_dbm = 0;
     core->telem.uplink_snr = 0;
     core->telem.downlink_snr = 0;
+}
+
+/* Clears discovered telemetry sensors while preserving device names */
+void ltx_reset_telem(ltx_core_t *core)
+{
+    char tx_name[sizeof(core->telem.tx_module_name)];
+    char rx_name[sizeof(core->telem.rx_name)];
+    memcpy(tx_name, core->telem.tx_module_name, sizeof(tx_name));
+    memcpy(rx_name, core->telem.rx_name, sizeof(rx_name));
+    memset(&core->telem, 0, sizeof(core->telem));
+    memcpy(core->telem.tx_module_name, tx_name, sizeof(tx_name));
+    memcpy(core->telem.rx_name, rx_name, sizeof(rx_name));
 }
 
 void ltx_reset_crsf_rx(ltx_core_t *core)

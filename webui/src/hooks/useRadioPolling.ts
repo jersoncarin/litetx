@@ -5,17 +5,21 @@ import {
   MSP2_LTX_GET_MODEL,
   MSP2_LTX_GET_MODEL_LIST,
   MSP2_LTX_ELRS_LUA_READ,
+  MSP2_LTX_TELEMETRY,
   LtxLiveStatus,
   LtxGlobalConfig,
   LtxModelConfig,
   LtxElrsLuaState,
+  LtxTelemetry,
   unpackStatusPayload,
   unpackGlobalConfig,
   unpackModelConfig,
   unpackModelList,
   unpackElrsLuaState,
+  unpackTelemetry,
   LTX_GLOBAL_SIZE,
   LTX_MODEL_SIZE,
+  LTX_TELEM_SIZE,
 } from '../msp/litetxEngine';
 import { POLL_MAX_FAILURES } from '../lib/constants';
 import { PageId } from '../lib/types';
@@ -39,6 +43,7 @@ export interface RadioPollingDeps {
   setModelNames: Dispatch<SetStateAction<string[]>>;
   setModelCfg: Dispatch<SetStateAction<LtxModelConfig | null>>;
   setElrsLua: Dispatch<SetStateAction<LtxElrsLuaState | null>>;
+  setTelemetry: Dispatch<SetStateAction<LtxTelemetry | null>>;
 }
 
 // Refs and state setters are stable, so the effect only restarts on connected/sendMspV2/handleDisconnect;
@@ -61,6 +66,7 @@ export function useRadioPolling(deps: RadioPollingDeps) {
     setModelNames,
     setModelCfg,
     setElrsLua,
+    setTelemetry,
   } = deps;
 
   // Self-scheduling 20Hz poll loop (never overlaps, pauses in Passthrough, resyncs on handset model change)
@@ -82,6 +88,14 @@ export function useRadioPolling(deps: RadioPollingDeps) {
         const nextElrs = unpackElrsLuaState(elRes.payload);
         elrsTargetRef.current = nextElrs.targetAddr || 0xee;
         setElrsLua(nextElrs);
+      }
+    };
+
+    const readTelemetry = async () => {
+      const tRes = await sendMspV2(MSP2_LTX_TELEMETRY);
+      if (!active) return;
+      if (tRes && tRes.ok && tRes.payload.length >= LTX_TELEM_SIZE) {
+        setTelemetry(unpackTelemetry(tRes.payload));
       }
     };
 
@@ -147,6 +161,8 @@ export function useRadioPolling(deps: RadioPollingDeps) {
             }
           } else if (st.powerState !== 5 && activePageRef.current === 'elrs') {
             await readElrsLua();
+          } else if (st.powerState !== 5 && activePageRef.current === 'telemetry') {
+            await readTelemetry();
           }
         } else {
           consecutiveFailures++;

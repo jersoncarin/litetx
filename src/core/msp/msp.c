@@ -219,6 +219,7 @@ typedef char ltx_msp_chk_status[(sizeof(ltx_msp_status_payload_t) <= MSP_RESP_BU
 typedef char ltx_msp_chk_global[(sizeof(ltx_global_t) <= MSP_RESP_BUF_SIZE) ? 1 : -1];
 typedef char ltx_msp_chk_model[(sizeof(ltx_model_t) <= MSP_RESP_BUF_SIZE) ? 1 : -1];
 typedef char ltx_msp_chk_lua[(sizeof(ltx_elrs_lua_state_t) <= MSP_RESP_BUF_SIZE) ? 1 : -1];
+typedef char ltx_msp_chk_telem[(sizeof(ltx_telem_state_t) <= MSP_RESP_BUF_SIZE) ? 1 : -1];
 typedef char ltx_msp_chk_list[((2U + LTX_MAX_MODELS * 16U) <= MSP_RESP_BUF_SIZE) ? 1 : -1];
 
 /* Worst-case reply size, so the parser knows before running a request whether the reply fits */
@@ -234,6 +235,7 @@ uint32_t ltx_msp_reply_payload_max(uint16_t cmd)
     case MSP2_LTX_GET_MODEL:      return (uint32_t)sizeof(ltx_model_t);
     case MSP2_LTX_GET_MODEL_LIST: return 2U + LTX_MAX_MODELS * 16U;
     case MSP2_LTX_ELRS_LUA_READ:  return (uint32_t)sizeof(ltx_elrs_lua_state_t);
+    case MSP2_LTX_TELEMETRY:      return (uint32_t)sizeof(ltx_telem_state_t);
     default:                      return 4U; /* all other replies are 0..4 bytes */
     }
 }

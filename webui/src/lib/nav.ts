@@ -1,6 +1,6 @@
 import { PageId } from './types';
 
-export type GroupId = 'channels' | 'model' | 'switches' | 'elrs' | 'system';
+export type GroupId = 'channels' | 'model' | 'switches' | 'elrs' | 'telemetry' | 'system';
 
 export interface NavGroup {
   id: GroupId;
@@ -44,6 +44,11 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'elrs', label: 'RF Module' },
       { id: 'finder', label: 'ELRS Finder' },
     ],
+  },
+  {
+    id: 'telemetry',
+    label: 'Telemetry',
+    items: [{ id: 'telemetry', label: 'ELRS Telemetry' }],
   },
   {
     id: 'system',

@@ -5,18 +5,22 @@ import {
   MSP2_LTX_GET_MODEL,
   MSP2_LTX_GET_MODEL_LIST,
   MSP2_LTX_ELRS_LUA_READ,
+  MSP2_LTX_TELEMETRY,
   LtxLiveStatus,
   LtxGlobalConfig,
   LtxModelConfig,
   LtxElrsLuaState,
   LtxElrsField,
+  LtxTelemetry,
   unpackStatusPayload,
   unpackGlobalConfig,
   unpackModelConfig,
   unpackModelList,
   unpackElrsLuaState,
+  unpackTelemetry,
   LTX_GLOBAL_SIZE,
   LTX_MODEL_SIZE,
+  LTX_TELEM_SIZE,
 } from '../msp/litetxEngine';
 import { PageId } from '../lib/types';
 import { useMspTransport } from './useMspTransport';
@@ -53,6 +57,7 @@ export function useRadio() {
   const [modelCfg, setModelCfg] = useState<LtxModelConfig | null>(null);
   const [modelNames, setModelNames] = useState<string[]>([]);
   const [elrsLua, setElrsLua] = useState<LtxElrsLuaState | null>(null);
+  const [telemetry, setTelemetry] = useState<LtxTelemetry | null>(null);
   const [cmdModalField, setCmdModalField] = useState<LtxElrsField | null>(null);
   const [calSaving, setCalSaving] = useState(false);
 
@@ -171,6 +176,7 @@ export function useRadio() {
       setModelCfg(null);
       setModelNames([]);
       setElrsLua(null);
+      setTelemetry(null);
       setCmdModalField(null);
       setNotice('');
       if (typeof reason === 'string' && reason.length > 0) {
@@ -220,6 +226,7 @@ export function useRadio() {
       setModelCfg(null);
       setModelNames([]);
       setElrsLua(null);
+      setTelemetry(null);
       setConnectError(friendlySerialError(err, stage));
     } finally {
       connectingRef.current = false;
@@ -253,27 +260,39 @@ export function useRadio() {
     };
   }, [handleDisconnect]);
 
-  // Keep activePageRef synced, clear ELRS modal when leaving ELRS tab, and trigger immediate ELRS read on tab entry
+  // Keep activePageRef synced, clear ELRS modal when leaving ELRS tab, and trigger immediate tab reads
   useEffect(() => {
     activePageRef.current = activePage;
     if (activePage !== 'elrs') {
       clearElrsModalTimers();
       setCmdModalField(null);
-      return;
     }
     if (!connected || powerStateRef.current === 5) return;
+    if (activePage !== 'elrs' && activePage !== 'telemetry') return;
     let cancelled = false;
-    sendMspV2(MSP2_LTX_ELRS_LUA_READ)
-      .then((elRes) => {
-        if (!cancelled && elRes && elRes.ok && elRes.payload.length >= 36) {
-          const nextElrs = unpackElrsLuaState(elRes.payload);
-          elrsTargetRef.current = nextElrs.targetAddr || 0xee;
-          setElrsLua(nextElrs);
-        }
-      })
-      .catch(() => {
-        // Polling loop handles persistent link errors
-      });
+    if (activePage === 'elrs') {
+      sendMspV2(MSP2_LTX_ELRS_LUA_READ)
+        .then((elRes) => {
+          if (!cancelled && elRes && elRes.ok && elRes.payload.length >= 36) {
+            const nextElrs = unpackElrsLuaState(elRes.payload);
+            elrsTargetRef.current = nextElrs.targetAddr || 0xee;
+            setElrsLua(nextElrs);
+          }
+        })
+        .catch(() => {
+          // Polling loop handles persistent link errors
+        });
+    } else {
+      sendMspV2(MSP2_LTX_TELEMETRY)
+        .then((tRes) => {
+          if (!cancelled && tRes && tRes.ok && tRes.payload.length >= LTX_TELEM_SIZE) {
+            setTelemetry(unpackTelemetry(tRes.payload));
+          }
+        })
+        .catch(() => {
+          // Polling loop handles persistent link errors
+        });
+    }
     return () => {
       cancelled = true;
     };
@@ -296,6 +315,7 @@ export function useRadio() {
     setModelNames,
     setModelCfg,
     setElrsLua,
+    setTelemetry,
   });
 
   const actions = useRadioActions({
@@ -336,6 +356,8 @@ export function useRadio() {
     modelCfg,
     modelNames,
     elrsLua,
+    telemetry,
+    setTelemetry,
     cmdModalField,
     setCmdModalField,
     calSaving,

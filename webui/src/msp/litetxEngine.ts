@@ -33,6 +33,52 @@ export const MSP2_LTX_ELRS_LUA_READ = 0x4c0e;
 export const MSP2_LTX_ELRS_LUA_WRITE = 0x4c0f;
 export const MSP2_LTX_SAVE_FLASH = 0x4c11;
 export const MSP2_LTX_FINDER = 0x4c12; // [on]: start / stop the ELRS Finder
+export const MSP2_LTX_TELEMETRY = 0x4c13; // [clear?]: read (or clear) CRSF telemetry sensors
+
+export const LTX_TELEM_SIZE = 109; // sizeof(ltx_telem_state_t)
+export const TELEM_SEEN_LINK = 0x01;
+export const TELEM_SEEN_BATT = 0x02;
+export const TELEM_SEEN_GPS = 0x04;
+export const TELEM_SEEN_VARIO = 0x08;
+export const TELEM_SEEN_BARO = 0x10;
+export const TELEM_SEEN_ATTITUDE = 0x20;
+export const TELEM_SEEN_FM = 0x40;
+
+export interface LtxTelemetry {
+  connected: boolean;
+  seenMask: number;
+  signalBars: number;
+  activeAntenna: number;
+  uplinkRssiDbm: number;
+  uplinkRssi1Dbm: number;
+  uplinkRssi2Dbm: number;
+  uplinkLq: number;
+  uplinkSnr: number;
+  rfMode: number;
+  txPowerMw: number;
+  downlinkRssiDbm: number;
+  downlinkLq: number;
+  downlinkSnr: number;
+  rxVbatMv: number;
+  rxCurrDa: number;
+  rxFuelMah: number;
+  rxBattPct: number;
+  gpsLatE7: number;
+  gpsLonE7: number;
+  gpsGspdDkmh: number;
+  gpsHdgCdeg: number;
+  gpsAltM: number;
+  gpsSats: number;
+  baroAltDm: number;
+  vspdCms: number;
+  pitchMrad10: number;
+  rollMrad10: number;
+  yawMrad10: number;
+  flightMode: string;
+  txModuleName: string;
+  rxName: string;
+  rxFrames: number;
+}
 
 export interface LtxElrsField {
   fieldId: number;
@@ -791,4 +837,94 @@ export function resetReasonLabel(code: number): string {
 
 export function isAbnormalReset(code: number): boolean {
   return code === 2 || code === 5 || code === 6 || code === 7 || code === 8;
+}
+
+export function unpackTelemetry(payload: Uint8Array): LtxTelemetry {
+  const dv = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
+  let off = 0;
+  const connected = dv.getUint8(off++) !== 0;
+  const seenMask = dv.getUint8(off++);
+  const signalBars = dv.getUint8(off++);
+  const activeAntenna = dv.getUint8(off++);
+  const uplinkRssiDbm = dv.getInt8(off++);
+  const uplinkRssi1Dbm = dv.getInt8(off++);
+  const uplinkRssi2Dbm = dv.getInt8(off++);
+  const uplinkLq = dv.getUint8(off++);
+  const uplinkSnr = dv.getInt8(off++);
+  const rfMode = dv.getUint8(off++);
+  const txPowerMw = dv.getUint16(off, true);
+  off += 2;
+  const downlinkRssiDbm = dv.getInt8(off++);
+  const downlinkLq = dv.getUint8(off++);
+  const downlinkSnr = dv.getInt8(off++);
+  const rxVbatMv = dv.getUint16(off, true);
+  off += 2;
+  const rxCurrDa = dv.getUint16(off, true);
+  off += 2;
+  const rxFuelMah = dv.getUint32(off, true);
+  off += 4;
+  const rxBattPct = dv.getUint8(off++);
+  const gpsLatE7 = dv.getInt32(off, true);
+  off += 4;
+  const gpsLonE7 = dv.getInt32(off, true);
+  off += 4;
+  const gpsGspdDkmh = dv.getUint16(off, true);
+  off += 2;
+  const gpsHdgCdeg = dv.getUint16(off, true);
+  off += 2;
+  const gpsAltM = dv.getInt16(off, true);
+  off += 2;
+  const gpsSats = dv.getUint8(off++);
+  const baroAltDm = dv.getInt16(off, true);
+  off += 2;
+  const vspdCms = dv.getInt16(off, true);
+  off += 2;
+  const pitchMrad10 = dv.getInt16(off, true);
+  off += 2;
+  const rollMrad10 = dv.getInt16(off, true);
+  off += 2;
+  const yawMrad10 = dv.getInt16(off, true);
+  off += 2;
+  const flightMode = readCString(payload, off, 16);
+  off += 16;
+  const txModuleName = readCString(payload, off, 20);
+  off += 20;
+  const rxName = readCString(payload, off, 20);
+  off += 20;
+  const rxFrames = dv.getUint32(off, true);
+  return {
+    connected,
+    seenMask,
+    signalBars,
+    activeAntenna,
+    uplinkRssiDbm,
+    uplinkRssi1Dbm,
+    uplinkRssi2Dbm,
+    uplinkLq,
+    uplinkSnr,
+    rfMode,
+    txPowerMw,
+    downlinkRssiDbm,
+    downlinkLq,
+    downlinkSnr,
+    rxVbatMv,
+    rxCurrDa,
+    rxFuelMah,
+    rxBattPct,
+    gpsLatE7,
+    gpsLonE7,
+    gpsGspdDkmh,
+    gpsHdgCdeg,
+    gpsAltM,
+    gpsSats,
+    baroAltDm,
+    vspdCms,
+    pitchMrad10,
+    rollMrad10,
+    yawMrad10,
+    flightMode,
+    txModuleName,
+    rxName,
+    rxFrames,
+  };
 }

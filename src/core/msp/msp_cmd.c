@@ -455,6 +455,14 @@ bool ltx_msp_cmd_elrs(ltx_msp_req_t *r, uint16_t cmd)
         }
         break;
 
+    case MSP2_LTX_TELEMETRY:
+        if (r->len >= 1 && r->payload[0] == 1U) {
+            ltx_reset_telem(core);
+        }
+        memcpy(resp, &core->telem, sizeof(core->telem));
+        r->rlen = (uint16_t)sizeof(core->telem);
+        break;
+
     default: return false;
     }
     return true;

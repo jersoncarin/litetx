@@ -97,6 +97,15 @@
 #define LTX_WARN_LOW_BATTERY 0x04U
 #define LTX_WARN_RF_LOST     0x08U
 
+/* Telemetry sensor presence bits (ltx_telem_state_t.seen_mask) */
+#define LTX_TELEM_SEEN_LINK     0x01U /* 0x14 LINK_STATISTICS */
+#define LTX_TELEM_SEEN_BATT     0x02U /* 0x08 BATTERY_SENSOR */
+#define LTX_TELEM_SEEN_GPS      0x04U /* 0x02 GPS */
+#define LTX_TELEM_SEEN_VARIO    0x08U /* 0x07 VARIO / 0x09 BARO_ALTITUDE */
+#define LTX_TELEM_SEEN_BARO     0x10U /* 0x09 BARO_ALTITUDE */
+#define LTX_TELEM_SEEN_ATTITUDE 0x20U /* 0x1E ATTITUDE */
+#define LTX_TELEM_SEEN_FM       0x40U /* 0x21 FLIGHT_MODE */
+
 /* Last buzzer trigger source (MSP status `last_beep_reason`) */
 #define LTX_BEEP_SRC_NONE         0U
 #define LTX_BEEP_SRC_SYSTEM       1U

@@ -14,6 +14,7 @@ export type PageId =
   | 'buttons'
   | 'elrs'
   | 'finder'
+  | 'telemetry'
   | 'sound'
   | 'calibration'
   | 'alarms'

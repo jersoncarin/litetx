@@ -39,9 +39,16 @@ typedef struct {
 } ltx_elrs_lua_state_t;
 #pragma pack(pop)
 
+/* Packed: sent as-is by MSP2_LTX_TELEMETRY */
+#pragma pack(push, 1)
 typedef struct {
     uint8_t connected;
+    uint8_t seen_mask;   /* LTX_TELEM_SEEN_* */
+    uint8_t signal_bars; /* 0..4 */
+    uint8_t active_antenna;
     int8_t uplink_rssi_dbm;
+    int8_t uplink_rssi1_dbm;
+    int8_t uplink_rssi2_dbm;
     uint8_t uplink_lq;
     int8_t uplink_snr;
     uint8_t rf_mode;
@@ -49,12 +56,27 @@ typedef struct {
     int8_t downlink_rssi_dbm;
     uint8_t downlink_lq;
     int8_t downlink_snr;
-    uint16_t rx_vbat_mv;
-    uint8_t rx_batt_pct;
-    uint8_t signal_bars; /* 0..4 */
+    uint16_t rx_vbat_mv;    /* 0.1 V steps scaled to mV */
+    uint16_t rx_curr_da;    /* 0.1 A */
+    uint32_t rx_fuel_mah;   /* mAh drawn */
+    uint8_t rx_batt_pct;    /* 0..100 % */
+    int32_t gps_lat_e7;     /* deg * 1e7 */
+    int32_t gps_lon_e7;     /* deg * 1e7 */
+    uint16_t gps_gspd_dkmh; /* 0.1 km/h */
+    uint16_t gps_hdg_cdeg;  /* 0.01 deg */
+    int16_t gps_alt_m;      /* m */
+    uint8_t gps_sats;
+    int16_t baro_alt_dm;  /* 0.1 m */
+    int16_t vspd_cms;     /* cm/s */
+    int16_t pitch_mrad10; /* rad * 10000 */
+    int16_t roll_mrad10;  /* rad * 10000 */
+    int16_t yaw_mrad10;   /* rad * 10000 */
+    char flight_mode[16];
     char tx_module_name[20];
     char rx_name[20];
+    uint32_t rx_frames;
 } ltx_telem_state_t;
+#pragma pack(pop)
 
 typedef struct {
     uint16_t ring[10];

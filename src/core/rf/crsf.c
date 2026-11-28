@@ -9,6 +9,76 @@
 
 #include "../include/ltx_internal.h"
 
+static uint16_t be_u16(const uint8_t *b)
+{
+    return (uint16_t)(((uint16_t)b[0] << 8) | b[1]);
+}
+
+static int16_t be_i16(const uint8_t *b)
+{
+    return (int16_t)be_u16(b);
+}
+
+static int32_t be_i32(const uint8_t *b)
+{
+    return (int32_t)(((uint32_t)b[0] << 24) | ((uint32_t)b[1] << 16) | ((uint32_t)b[2] << 8) | b[3]);
+}
+
+/* 0x02 GPS: [lat i32][lon i32][gspd u16 0.1km/h][hdg u16 0.01deg][alt u16 m+1000][sats u8] */
+static void crsf_gps(ltx_core_t *core, const uint8_t *p)
+{
+    core->telem.gps_lat_e7 = be_i32(&p[0]);
+    core->telem.gps_lon_e7 = be_i32(&p[4]);
+    core->telem.gps_gspd_dkmh = be_u16(&p[8]);
+    core->telem.gps_hdg_cdeg = be_u16(&p[10]);
+    int32_t alt = (int32_t)be_u16(&p[12]) - 1000;
+    core->telem.gps_alt_m = (int16_t)ltx_clamp_i32(alt, -32768, 32767);
+    core->telem.gps_sats = p[14];
+    core->telem.seen_mask |= LTX_TELEM_SEEN_GPS;
+    core->telem.rx_frames++;
+}
+
+/* 0x07 VARIO: [vspd i16 BE cm/s] */
+static void crsf_vario(ltx_core_t *core, const uint8_t *p)
+{
+    core->telem.vspd_cms = be_i16(p);
+    core->telem.seen_mask |= LTX_TELEM_SEEN_VARIO;
+    core->telem.rx_frames++;
+}
+
+/* 0x09 BARO_ALTITUDE: [alt u16 BE packed][vspd i16 BE cm/s (optional)] */
+static void crsf_baro_alt(ltx_core_t *core, const uint8_t *p, uint16_t plen)
+{
+    uint16_t raw = be_u16(p);
+    int32_t dm = (raw & 0x8000U) ? ((int32_t)(raw & 0x7FFFU) * 10) : ((int32_t)raw - 10000);
+    core->telem.baro_alt_dm = (int16_t)ltx_clamp_i32(dm, -32768, 32767);
+    core->telem.seen_mask |= LTX_TELEM_SEEN_BARO;
+    if (plen >= 4U) {
+        core->telem.vspd_cms = be_i16(&p[2]);
+        core->telem.seen_mask |= LTX_TELEM_SEEN_VARIO;
+    }
+    core->telem.rx_frames++;
+}
+
+/* 0x1E ATTITUDE: [pitch i16][roll i16][yaw i16] in rad * 10000 */
+static void crsf_attitude(ltx_core_t *core, const uint8_t *p)
+{
+    core->telem.pitch_mrad10 = be_i16(&p[0]);
+    core->telem.roll_mrad10 = be_i16(&p[2]);
+    core->telem.yaw_mrad10 = be_i16(&p[4]);
+    core->telem.seen_mask |= LTX_TELEM_SEEN_ATTITUDE;
+    core->telem.rx_frames++;
+}
+
+/* 0x21 FLIGHT_MODE: NUL-terminated ASCII mode name */
+static void crsf_flight_mode(ltx_core_t *core, const uint8_t *p, uint16_t plen)
+{
+    uint16_t n = ltx_bounded_strlen(p, plen);
+    ltx_copy_str(core->telem.flight_mode, sizeof(core->telem.flight_mode), p, n);
+    core->telem.seen_mask |= LTX_TELEM_SEEN_FM;
+    core->telem.rx_frames++;
+}
+
 /* One complete, CRC-checked frame (len = frame[1] + 2) */
 static void crsf_handle_frame(ltx_core_t *core, const uint8_t *frame, uint16_t len)
 {
@@ -30,6 +100,16 @@ static void crsf_handle_frame(ltx_core_t *core, const uint8_t *frame, uint16_t l
         ltx_crsf_link_stats(core, p);
     } else if (ftype == 0x08 && plen >= 8U) {
         ltx_crsf_battery(core, p);
+    } else if (ftype == 0x02 && plen >= 15U) {
+        crsf_gps(core, p);
+    } else if (ftype == 0x07 && plen >= 2U) {
+        crsf_vario(core, p);
+    } else if (ftype == 0x09 && plen >= 2U) {
+        crsf_baro_alt(core, p, plen);
+    } else if (ftype == 0x1E && plen >= 6U) {
+        crsf_attitude(core, p);
+    } else if (ftype == 0x21 && plen >= 1U) {
+        crsf_flight_mode(core, p, plen);
     } else if (ftype == 0x29) {
         ltx_crsf_device_info(core, p, plen);
     } else if (ftype == 0x2B) {
@@ -126,11 +206,6 @@ void ltx_crsf_pack_channels(const uint16_t ch[LTX_CRSF_CHANNELS], uint8_t out_fr
     out_frame[25] = ltx_crc8_d5(&out_frame[2], 23);
 }
 
-static int32_t be_i32(const uint8_t *b)
-{
-    return (int32_t)(((uint32_t)b[0] << 24) | ((uint32_t)b[1] << 16) | ((uint32_t)b[2] << 8) | b[3]);
-}
-
 /* A shorter period must take effect within one new period, not after the old one */
 static void rc_set_period(ltx_core_t *core, uint32_t period_us, uint32_t now_us)
 {
@@ -200,6 +275,9 @@ void ltx_crsf_link_stats(ltx_core_t *core, const uint8_t *p)
 {
     int8_t r1 = crsf_rssi_to_dbm(p[0]);
     int8_t r2 = crsf_rssi_to_dbm(p[1]);
+    core->telem.active_antenna = p[4];
+    core->telem.uplink_rssi1_dbm = r1;
+    core->telem.uplink_rssi2_dbm = r2;
     core->telem.uplink_rssi_dbm = (p[4] == 1U && r2 != 0) ? r2 : ((r1 != 0) ? r1 : r2);
     core->telem.uplink_lq = (p[2] > 100U) ? 100U : p[2];
     core->telem.uplink_snr = (int8_t)p[3];
@@ -210,6 +288,8 @@ void ltx_crsf_link_stats(ltx_core_t *core, const uint8_t *p)
     core->telem.downlink_lq = (p[8] > 100U) ? 100U : p[8];
     core->telem.downlink_snr = (int8_t)p[9];
     core->telem.connected = (core->telem.uplink_lq > 0U) ? 1 : 0;
+    core->telem.seen_mask |= LTX_TELEM_SEEN_LINK;
+    core->telem.rx_frames++;
     core->link_last_rx_ms = core->hal->millis();
 
     if (!core->telem.connected) {
@@ -225,14 +305,18 @@ void ltx_crsf_link_stats(ltx_core_t *core, const uint8_t *p)
     }
 }
 
-/* 0x08 BATTERY_SENSOR, 8-byte payload: voltage u16 BE in 0.1 V, ..., remaining % at [7] */
+/* 0x08 BATTERY_SENSOR, 8-byte payload: [voltage u16 0.1V][current u16 0.1A][fuel u24 mAh][remaining %] */
 void ltx_crsf_battery(ltx_core_t *core, const uint8_t *p)
 {
-    uint16_t dv = (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+    uint16_t dv = be_u16(&p[0]);
     uint32_t mv = (uint32_t)dv * 100U;
     if (mv > 65535U) mv = 65535U;
     core->telem.rx_vbat_mv = (uint16_t)mv;
+    core->telem.rx_curr_da = be_u16(&p[2]);
+    core->telem.rx_fuel_mah = ((uint32_t)p[4] << 16) | ((uint32_t)p[5] << 8) | p[6];
     core->telem.rx_batt_pct = p[7];
+    core->telem.seen_mask |= LTX_TELEM_SEEN_BATT;
+    core->telem.rx_frames++;
 }
 
 /* 0x29 DEVICE_INFO: [dest][orig][name\0][serial u32][hw u32][sw u32][field count][param ver] */

@@ -490,6 +490,71 @@ static void t_models(void)
     CHECK(r == 10 && resp[2] == '>' && same, "RESET_MODEL(active) reloads live switch state from defaults");
 }
 
+static void feed_crsf(uint8_t type, const uint8_t *pl, uint8_t plen)
+{
+    uint8_t f[64];
+    f[0] = 0xEA;
+    f[1] = (uint8_t)(plen + 2U);
+    f[2] = type;
+    if (plen > 0) memcpy(&f[3], pl, plen);
+    f[3 + plen] = ltx_crc8_d5(&f[2], (uint32_t)(plen + 1U));
+    ltx_crsf_parse_frame(C, f, (uint8_t)(plen + 4U));
+}
+
+static void t_telem(void)
+{
+    printf("[M14] CRSF telemetry sensors & MSP2_LTX_TELEMETRY\n");
+    fresh();
+    uint8_t clear = 1;
+    uint16_t r = rq2(MSP2_LTX_TELEMETRY, &clear, 1);
+    CHECK(r == 9 + sizeof(ltx_telem_state_t) && resp[2] == '>', "clear telemetry len=%u", r);
+
+    /* 0x14 LINK_STATISTICS */
+    uint8_t link[10] = { 55, 62, 99, 8, 1, 7, 3, 58, 98, 7 };
+    feed_crsf(0x14, link, 10);
+    /* 0x08 BATTERY_SENSOR: 15.8 V, 12.4 A, 420 mAh, 78% */
+    uint8_t batt[8] = { 0x00, 158, 0x00, 124, 0x00, 0x01, 0xA4, 78 };
+    feed_crsf(0x08, batt, 8);
+    /* 0x02 GPS: 14.5995000, 120.9842000, 45.2 km/h, 180.50 deg, 125 m (raw 1125), 11 sats */
+    uint8_t gps[15] = { 0x08, 0xB3, 0xC6, 0xA8, 0x48, 0x1C, 0xD3, 0x50, 0x01, 0xC4, 0x46, 0x82, 0x04, 0x65, 11 };
+    feed_crsf(0x02, gps, 15);
+    /* 0x09 BARO_ALTITUDE: 123.4 m (raw 11234 = 0x2BE2), vario -150 cm/s (0xFF6A) */
+    uint8_t baro[4] = { 0x2B, 0xE2, 0xFF, 0x6A };
+    feed_crsf(0x09, baro, 4);
+    /* 0x1E ATTITUDE: pitch +0.1000 rad, roll -0.2500 rad, yaw +1.5708 rad */
+    uint8_t att[6] = { 0x03, 0xE8, 0xF6, 0x3C, 0x3D, 0x5C };
+    feed_crsf(0x1E, att, 6);
+    /* 0x21 FLIGHT_MODE: "ACRO" */
+    const uint8_t fm[5] = { 'A', 'C', 'R', 'O', 0 };
+    feed_crsf(0x21, fm, 5);
+
+    r = rq2(MSP2_LTX_TELEMETRY, NULL, 0);
+    ltx_telem_state_t t;
+    memcpy(&t, resp + 8, sizeof(t));
+    uint8_t all_seen = LTX_TELEM_SEEN_LINK | LTX_TELEM_SEEN_BATT | LTX_TELEM_SEEN_GPS | LTX_TELEM_SEEN_VARIO |
+                       LTX_TELEM_SEEN_BARO | LTX_TELEM_SEEN_ATTITUDE | LTX_TELEM_SEEN_FM;
+    CHECK(r == 9 + sizeof(t) && resp[2] == '>' && t.seen_mask == all_seen && t.rx_frames == 6,
+          "all CRSF sensors seen (mask=0x%02X frames=%u)", t.seen_mask, (unsigned)t.rx_frames);
+    CHECK(t.uplink_rssi1_dbm == -55 && t.uplink_rssi2_dbm == -62 && t.active_antenna == 1 && t.tx_power_mw == 100,
+          "link stats r1=%d r2=%d ant=%u pwr=%u", t.uplink_rssi1_dbm, t.uplink_rssi2_dbm, t.active_antenna,
+          t.tx_power_mw);
+    CHECK(t.rx_vbat_mv == 15800 && t.rx_curr_da == 124 && t.rx_fuel_mah == 420 && t.rx_batt_pct == 78,
+          "battery %u mV %u dA %u mAh %u%%", t.rx_vbat_mv, t.rx_curr_da, (unsigned)t.rx_fuel_mah, t.rx_batt_pct);
+    CHECK(t.gps_lat_e7 == 145999528 && t.gps_lon_e7 == 1209848656 && t.gps_gspd_dkmh == 452 &&
+              t.gps_hdg_cdeg == 18050 && t.gps_alt_m == 125 && t.gps_sats == 11,
+          "gps alt=%d sats=%u", t.gps_alt_m, t.gps_sats);
+    CHECK(t.baro_alt_dm == 1234 && t.vspd_cms == -150, "baro=%d vspd=%d", t.baro_alt_dm, t.vspd_cms);
+    CHECK(t.pitch_mrad10 == 1000 && t.roll_mrad10 == -2500 && t.yaw_mrad10 == 15708 &&
+              strcmp(t.flight_mode, "ACRO") == 0,
+          "attitude/fm %d %d %d '%s'", t.pitch_mrad10, t.roll_mrad10, t.yaw_mrad10, t.flight_mode);
+
+    /* Clear resets sensor mask & values while preserving TX/RX names */
+    r = rq2(MSP2_LTX_TELEMETRY, &clear, 1);
+    memcpy(&t, resp + 8, sizeof(t));
+    CHECK(r == 9 + sizeof(t) && t.seen_mask == 0 && t.rx_frames == 0 && t.tx_module_name[0] != '\0',
+          "clear resets sensors and keeps device names");
+}
+
 int main(void)
 {
     signal(SIGALRM, on_alarm);
@@ -499,6 +564,7 @@ int main(void)
     t_h11();
     t_cmds();
     t_models();
+    t_telem();
     free(C);
     printf("RESULT: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
