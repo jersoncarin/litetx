@@ -44,3 +44,5 @@ Released under the [GNU General Public License v2.0 (GPL-2.0)](LICENSE).
 ## Author
 
 **Jerson Carin**
+
+*LiteTX is an independent open-source project and is not affiliated with or endorsed by RadioMaster.*

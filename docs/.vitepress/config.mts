@@ -37,7 +37,8 @@ export default defineConfig({
       },
     ],
     footer: {
-      message: 'Released under the GNU General Public License v2.0 (GPL-2.0).',
+      message:
+        'Released under GPL-2.0. Independent open-source project, not affiliated with or endorsed by RadioMaster.',
       copyright: 'Copyright © 2026 Jerson Carin',
     },
   },
