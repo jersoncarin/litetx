@@ -6,6 +6,7 @@ import {
   MSP2_LTX_GET_MODEL_LIST,
   MSP2_LTX_ELRS_LUA_READ,
   MSP2_LTX_TELEMETRY,
+  MSP_FC_VERSION,
   LtxLiveStatus,
   LtxGlobalConfig,
   LtxModelConfig,
@@ -27,7 +28,7 @@ import { useMspTransport } from './useMspTransport';
 import { useRadioPolling } from './useRadioPolling';
 import { useRadioActions } from './useRadioActions';
 import { toHex } from '../lib/util';
-import { friendlySerialError } from '../lib/errors';
+import { friendlySerialError, FirmwareMismatchError } from '../lib/errors';
 
 interface WebSerialPort {
   open: (opts: { baudRate: number }) => Promise<void>;
@@ -122,6 +123,15 @@ export function useRadio() {
       }
 
       const glRes = await sendMspV2(MSP2_LTX_GET_GLOBAL, new Uint8Array(0), true, 'MSP2_LTX_GET_GLOBAL');
+      if (requireInitial && glRes && glRes.ok && glRes.payload.length !== LTX_GLOBAL_SIZE) {
+        // Settings layout differs: the radio firmware and this configurator are different versions
+        let radioVersion = '';
+        const verRes = await sendMspV2(MSP_FC_VERSION, new Uint8Array(0), false, 'MSP_FC_VERSION');
+        if (verRes && verRes.ok && verRes.payload.length >= 3) {
+          radioVersion = `v${verRes.payload[0]}.${verRes.payload[1]}.${verRes.payload[2]}`;
+        }
+        throw new FirmwareMismatchError(glRes.payload.length < LTX_GLOBAL_SIZE, radioVersion);
+      }
       if (glRes && glRes.ok && glRes.payload.length >= LTX_GLOBAL_SIZE) {
         nextGlobal = unpackGlobalConfig(glRes.payload);
         lastGlobalHexRef.current = toHex(glRes.payload);

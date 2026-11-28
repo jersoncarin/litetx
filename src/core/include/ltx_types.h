@@ -21,7 +21,7 @@
 #define LTX_VERSION_PATCH 3
 
 #define LTX_STORAGE_MAGIC   0x4C545831UL /* "LTX1" */
-#define LTX_STORAGE_VERSION 6 /* v6: Receiver ID byte reset. v4 / v5 images are upgraded, older ones use defaults. */
+#define LTX_STORAGE_VERSION 7 /* v7: saved_gps in global. v4 / v5 / v6 images are upgraded, older use defaults. */
 #define LTX_DFU_FLAG_NORMAL 0xA5
 #define LTX_DFU_FLAG_ENTER  0x5A
 
@@ -206,6 +206,7 @@ typedef enum {
     LTX_BTN_ACT_PASSTHROUGH, /* RUNNING in USB VCP mode: enter ELRS passthrough; PASSTHROUGH: exit */
     LTX_BTN_ACT_DFU,         /* save, then reset into the bootloader for a firmware update */
     LTX_BTN_ACT_TOGGLE_RF,   /* toggle internal ELRS RF power on / off */
+    LTX_BTN_ACT_SAVE_GPS,    /* capture last valid GPS coordinates (persisted on power-off) */
     LTX_BTN_ACT_COUNT
 } ltx_btn_action_t;
 

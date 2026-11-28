@@ -78,6 +78,7 @@ export const BTN_ACTION_NAMES: { id: number; label: string }[] = [
   { id: 3, label: 'ELRS Bind' },
   { id: 4, label: 'ELRS WiFi' },
   { id: 10, label: 'ELRS Finder' },
+  { id: 15, label: 'Save Last Coordinates' },
   { id: 12, label: 'ELRS Passthrough (enter / exit)' },
   { id: 14, label: 'Toggle RF On / Off' },
   { id: 5, label: 'Calibration Start / Save' },

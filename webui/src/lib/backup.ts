@@ -12,11 +12,14 @@ import { SendMspV2 } from '../hooks/useMspTransport';
 
 /* Exact C ltx_storage_t layout (ltx_config.h) — byte-compatible with flash @ 0x0801C000 */
 const LTX_STORAGE_MAGIC = 0x4c545831; // "LTX1"
-const LTX_STORAGE_VERSION = 6;
+const LTX_STORAGE_VERSION = 7;
+const LTX_V6_GLOBAL_SIZE = 82;
 const LTX_DFU_FLAG_NORMAL = 0xa5;
 const HEADER_SIZE = 8; // magic (4) + version (1) + reserved (3)
-const CRC_OFFSET = HEADER_SIZE + LTX_GLOBAL_SIZE + LTX_MAX_MODELS * LTX_MODEL_SIZE; // 7170
-export const LTX_STORAGE_SIZE = CRC_OFFSET + 4; // 7174 bytes
+const CRC_OFFSET = HEADER_SIZE + LTX_GLOBAL_SIZE + LTX_MAX_MODELS * LTX_MODEL_SIZE; // 7182
+export const LTX_STORAGE_SIZE = CRC_OFFSET + 4; // 7186 bytes
+const LTX_V6_CRC_OFFSET = HEADER_SIZE + LTX_V6_GLOBAL_SIZE + LTX_MAX_MODELS * LTX_MODEL_SIZE;
+const LTX_V6_STORAGE_SIZE = LTX_V6_CRC_OFFSET + 4;
 
 export interface LtxBinaryBackup {
   globalBytes: Uint8Array;
@@ -85,7 +88,7 @@ export function downloadRadioBackupBin(image: Uint8Array): string {
 
 /* Verify magic, version, size and IEEE CRC-32 before sending anything to the radio */
 export function parseRadioBackupBin(buf: Uint8Array): LtxBinaryBackup {
-  if (buf.length < LTX_STORAGE_SIZE) {
+  if (buf.length < LTX_V6_STORAGE_SIZE) {
     throw new Error(`File too small (${buf.length} bytes; expected ${LTX_STORAGE_SIZE}-byte LiteTX settings .bin).`);
   }
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
@@ -96,21 +99,29 @@ export function parseRadioBackupBin(buf: Uint8Array): LtxBinaryBackup {
     );
   }
   const ver = buf[4];
-  if (ver !== LTX_STORAGE_VERSION) {
+  if (ver !== LTX_STORAGE_VERSION && ver !== 6) {
     throw new Error(`Unsupported settings backup version v${ver} (expected v${LTX_STORAGE_VERSION}).`);
   }
-  const storedCrc = dv.getUint32(CRC_OFFSET, true);
-  const calcCrc = crc32Ieee(buf, CRC_OFFSET);
+  const isV6 = ver === 6;
+  const globalSize = isV6 ? LTX_V6_GLOBAL_SIZE : LTX_GLOBAL_SIZE;
+  const crcOff = isV6 ? LTX_V6_CRC_OFFSET : CRC_OFFSET;
+  const minSize = crcOff + 4;
+  if (buf.length < minSize) {
+    throw new Error(`File too small (${buf.length} bytes; expected ${minSize}-byte LiteTX settings .bin).`);
+  }
+  const storedCrc = dv.getUint32(crcOff, true);
+  const calcCrc = crc32Ieee(buf, crcOff);
   if (storedCrc !== calcCrc) {
     throw new Error('Backup file CRC-32 mismatch (file is corrupted).');
   }
 
-  const globalBytes = new Uint8Array(buf.subarray(HEADER_SIZE, HEADER_SIZE + LTX_GLOBAL_SIZE));
+  const globalBytes = new Uint8Array(LTX_GLOBAL_SIZE);
+  globalBytes.set(buf.subarray(HEADER_SIZE, HEADER_SIZE + globalSize));
   globalBytes[1] = LTX_DFU_FLAG_NORMAL;
 
   const modelBytes: Uint8Array[] = [];
   for (let i = 0; i < LTX_MAX_MODELS; i++) {
-    const start = HEADER_SIZE + LTX_GLOBAL_SIZE + i * LTX_MODEL_SIZE;
+    const start = HEADER_SIZE + globalSize + i * LTX_MODEL_SIZE;
     const m = new Uint8Array(buf.subarray(start, start + LTX_MODEL_SIZE));
     m[16] = i;
     modelBytes.push(m);

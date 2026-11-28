@@ -139,6 +139,15 @@ typedef struct {
     int8_t thr_warn_pos;                  /* max allowed % (-100..100), thr_warning 2 */
 } ltx_model_t;
 
+/* Last captured GPS coordinates (persisted on power-off like other settings) */
+typedef struct {
+    uint8_t valid;  /* 0 = none, 1 = captured */
+    int32_t lat_e7; /* deg * 1e7 */
+    int32_t lon_e7; /* deg * 1e7 */
+    int16_t alt_m;  /* meters */
+    uint8_t sats;   /* satellite count */
+} ltx_saved_gps_t;
+
 typedef struct {
     uint8_t active_model_idx;
     uint8_t dfu_boot_flag; /* LTX_DFU_FLAG_NORMAL / LTX_DFU_FLAG_ENTER */
@@ -150,6 +159,7 @@ typedef struct {
     ltx_button_cfg_t buttons;
     uint16_t vbat_scale_mv; /* 1000 = x1.000 */
     ltx_alarm_cfg_t alarms;
+    ltx_saved_gps_t saved_gps;
 } ltx_global_t;
 
 typedef struct {

@@ -2258,7 +2258,7 @@ static void t_curves8(void)
     const size_t grow = 4U * LTX_CURVE_POINTS;
     const size_t cend = offsetof(ltx_model_t, curves) + grow;
     const size_t msz = sizeof(ltx_model_t) - grow;
-    const size_t base = offsetof(ltx_storage_t, models);
+    const size_t base = offsetof(ltx_storage_t, models) - sizeof(ltx_saved_gps_t);
     const size_t crc_off = base + LTX_MAX_MODELS * msz;
     memset(v4, 0xFF, sizeof v4);
     memcpy(v4, &s, base);
@@ -2276,7 +2276,7 @@ static void t_curves8(void)
     const ltx_model_t *m9 = &C->store.models[9];
     CHECK(C->store.version == LTX_STORAGE_VERSION && strcmp(m9->name, "LAST V4") == 0 && m9->curves[3][1] == -77 &&
               m9->thr_warn_pos == 33 && C->store.models[4].mixes[23].weight == 42 &&
-              C->store.global.alarms.lowbat_beeps == 3,
+              C->store.global.alarms.lowbat_beeps == 3 && C->store.global.saved_gps.valid == 0,
           "v4 upgrade lost data: ver %u name '%s' cv4 %d pos %d w %d", C->store.version, m9->name, m9->curves[3][1],
           m9->thr_warn_pos, C->store.models[4].mixes[23].weight);
     int8_t line[LTX_CURVE_POINTS];
@@ -2287,7 +2287,7 @@ static void t_curves8(void)
     CHECK(C->store.models[2].crsf_model_id == 0 && C->store.models[2].rf_reserved[5] == 0,
           "v4 old RF bytes kept: id %u", C->store.models[2].crsf_model_id);
 
-    /* v5: same layout, but the Receiver ID byte still holds an old RF setting */
+    /* v5: pre-saved_gps layout, and the Receiver ID byte still holds an old RF setting */
     ltx_storage_init_defaults(&s);
     strcpy(s.models[0].name, "KEEP V5");
     s.models[6].mixes[2].weight = -55;
@@ -2295,18 +2295,80 @@ static void t_curves8(void)
         s.models[i].crsf_model_id = 1;
         s.models[i].rf_reserved[5] = (uint8_t)(i + 1);
     }
-    s.version = 5;
-    s.crc32 = ltx_crc32_ieee((const uint8_t *)&s, (uint32_t)offsetof(ltx_storage_t, crc32));
-    memcpy(VH->flash_mem, &s, sizeof s);
+    const size_t v6_crc_off = base + LTX_MAX_MODELS * sizeof(ltx_model_t);
+    memset(v4, 0xFF, sizeof v4);
+    memcpy(v4, &s, base);
+    v4[offsetof(ltx_storage_t, version)] = 5;
+    memcpy(v4 + base, &s.models[0], LTX_MAX_MODELS * sizeof(ltx_model_t));
+    crc = ltx_crc32_ieee(v4, (uint32_t)v6_crc_off);
+    memcpy(v4 + v6_crc_off, &crc, sizeof crc);
+    memcpy(VH->flash_mem, v4, sizeof v4);
     ltx_core_init(C, &H);
     int stale = 0;
     for (int i = 0; i < LTX_MAX_MODELS; i++) {
         stale += C->store.models[i].crsf_model_id != 0 || C->store.models[i].rf_reserved[5] != 0;
     }
     CHECK(C->store.version == LTX_STORAGE_VERSION && stale == 0 && strcmp(C->store.models[0].name, "KEEP V5") == 0 &&
-              C->store.models[6].mixes[2].weight == -55 &&
+              C->store.models[6].mixes[2].weight == -55 && C->store.global.saved_gps.valid == 0 &&
               VH->flash_mem[offsetof(ltx_storage_t, version)] == LTX_STORAGE_VERSION,
           "v5 upgrade: ver %u stale %d name '%s'", C->store.version, stale, C->store.models[0].name);
+
+    /* v6: pre-saved_gps layout, keeps Receiver ID intact while growing global by saved_gps */
+    ltx_storage_init_defaults(&s);
+    strcpy(s.models[2].name, "KEEP V6");
+    s.models[2].crsf_model_id = 19;
+    memset(v4, 0xFF, sizeof v4);
+    memcpy(v4, &s, base);
+    v4[offsetof(ltx_storage_t, version)] = 6;
+    memcpy(v4 + base, &s.models[0], LTX_MAX_MODELS * sizeof(ltx_model_t));
+    crc = ltx_crc32_ieee(v4, (uint32_t)v6_crc_off);
+    memcpy(v4 + v6_crc_off, &crc, sizeof crc);
+    memcpy(VH->flash_mem, v4, sizeof v4);
+    ltx_core_init(C, &H);
+    CHECK(C->store.version == LTX_STORAGE_VERSION && strcmp(C->store.models[2].name, "KEEP V6") == 0 &&
+              C->store.models[2].crsf_model_id == 19 && C->store.global.saved_gps.valid == 0,
+          "v6 upgrade: ver %u name '%s' id %u", C->store.version, C->store.models[2].name,
+          C->store.models[2].crsf_model_id);
+
+    /* Save Last GPS action: rejects missing/zero fix with error beep, captures valid fix and saves on power-off */
+    g_id = "SAVEGPS";
+    power_on(false);
+    step(200);
+    ltx_button_action(C, LTX_BTN_ACT_SAVE_GPS);
+    CHECK(C->store.global.saved_gps.valid == 0 && C->last_beep_reason == LTX_BEEP_SRC_ELRS_ERROR,
+          "no GPS fix did not error: valid=%u reason=%u", C->store.global.saved_gps.valid, C->last_beep_reason);
+    /* Zero lat/lon with GPS seen still counts as no fix */
+    C->telem.seen_mask |= LTX_TELEM_SEEN_GPS;
+    C->telem.gps_lat_e7 = 0;
+    C->telem.gps_lon_e7 = 0;
+    ltx_button_action(C, LTX_BTN_ACT_SAVE_GPS);
+    CHECK(C->store.global.saved_gps.valid == 0 && C->last_beep_reason == LTX_BEEP_SRC_ELRS_ERROR,
+          "0,0 GPS fix accepted");
+    /* Valid fix captured via action and persisted across power-off */
+    C->telem.gps_lat_e7 = 145995000;
+    C->telem.gps_lon_e7 = 1209842000;
+    C->telem.gps_alt_m = 88;
+    C->telem.gps_sats = 12;
+    C->ram_state_dirty = false;
+    ltx_button_action(C, LTX_BTN_ACT_SAVE_GPS);
+    CHECK(C->store.global.saved_gps.valid == 1 && C->store.global.saved_gps.lat_e7 == 145995000 &&
+              C->store.global.saved_gps.lon_e7 == 1209842000 && C->store.global.saved_gps.alt_m == 88 &&
+              C->store.global.saved_gps.sats == 12 && C->ram_state_dirty && C->last_beep_reason == LTX_BEEP_SRC_BUTTON,
+          "valid GPS not captured");
+    /* A later capture attempt without valid GPS errors without erasing previously saved coordinates */
+    C->telem.seen_mask = 0;
+    ltx_button_action(C, LTX_BTN_ACT_SAVE_GPS);
+    CHECK(C->store.global.saved_gps.valid == 1 && C->store.global.saved_gps.lat_e7 == 145995000 &&
+              C->last_beep_reason == LTX_BEEP_SRC_ELRS_ERROR,
+          "failed capture overwrote saved GPS");
+    /* Power off persists saved_gps to flash and survives cold reboot */
+    ltx_power_off(C);
+    ltx_core_init(C, &H);
+    CHECK(C->store.global.saved_gps.valid == 1 && C->store.global.saved_gps.lat_e7 == 145995000 &&
+              C->store.global.saved_gps.lon_e7 == 1209842000 && C->store.global.saved_gps.alt_m == 88 &&
+              C->store.global.saved_gps.sats == 12,
+          "saved GPS lost after power-off/reboot");
+
     /* a current image keeps its Receiver ID */
     C->store.models[3].crsf_model_id = 12;
     ltx_core_save_to_flash(C);

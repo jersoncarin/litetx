@@ -12,10 +12,11 @@ export const LTX_MAX_MIXES = 24;
 export const LTX_MAX_LOGICAL_SW = 8;
 export const LTX_MAX_SPECIAL_FN = 8;
 export const LTX_MAX_CURVES = 8;
-export const LTX_GLOBAL_SIZE = 82; // sizeof(ltx_global_t)
+export const LTX_GLOBAL_SIZE = 94; // sizeof(ltx_global_t)
 export const LTX_MODEL_SIZE = 708; // sizeof(ltx_model_t)
 
 /* MSP / MSPv2 Command IDs */
+export const MSP_FC_VERSION = 3; // reply [major, minor, patch]
 export const MSP2_LTX_STATUS = 0x4c01;
 export const MSP2_LTX_GET_GLOBAL = 0x4c02;
 export const MSP2_LTX_SET_GLOBAL = 0x4c03;
@@ -149,6 +150,14 @@ export interface CalibAxis {
   inverted: boolean;
 }
 
+export interface LtxSavedGps {
+  valid: boolean;
+  latE7: number;
+  lonE7: number;
+  altM: number;
+  sats: number;
+}
+
 export interface LtxGlobalConfig {
   activeModelIdx: number;
   dfuBootFlag: number;
@@ -181,6 +190,8 @@ export interface LtxGlobalConfig {
   rfLinkBeeps: number; // RF link lost / back, same count for both
   finderFarDbm: number; // -120..-50
   finderNearDbm: number; // -90..-20
+  /* Last captured GPS coordinates (ltx_saved_gps_t, offset 82..93) */
+  savedGps: LtxSavedGps;
 }
 
 export interface LtxInputLine {
@@ -456,10 +467,20 @@ export function unpackGlobalConfig(p: Uint8Array): LtxGlobalConfig {
     rfLinkBeeps: p[76],
     finderFarDbm: (p[77] << 24) >> 24,
     finderNearDbm: (p[78] << 24) >> 24,
+    savedGps:
+      p.length >= LTX_GLOBAL_SIZE
+        ? {
+            valid: p[82] !== 0,
+            latE7: dv.getInt32(83, true),
+            lonE7: dv.getInt32(87, true),
+            altM: dv.getInt16(91, true),
+            sats: p[93],
+          }
+        : { valid: false, latE7: 0, lonE7: 0, altM: 0, sats: 0 },
   };
 }
 
-/* Pack 82-byte C ltx_global_t */
+/* Pack 94-byte C ltx_global_t */
 export function packGlobalConfig(g: LtxGlobalConfig): Uint8Array {
   const buf = new Uint8Array(LTX_GLOBAL_SIZE);
   const dv = new DataView(buf.buffer);
@@ -501,6 +522,11 @@ export function packGlobalConfig(g: LtxGlobalConfig): Uint8Array {
   buf[76] = g.rfLinkBeeps;
   buf[77] = g.finderFarDbm & 0xff;
   buf[78] = g.finderNearDbm & 0xff;
+  buf[82] = g.savedGps.valid ? 1 : 0;
+  dv.setInt32(83, g.savedGps.latE7, true);
+  dv.setInt32(87, g.savedGps.lonE7, true);
+  dv.setInt16(91, g.savedGps.altM, true);
+  buf[93] = g.savedGps.sats & 0xff;
   return buf;
 }
 

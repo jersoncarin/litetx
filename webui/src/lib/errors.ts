@@ -5,6 +5,18 @@ export class SerialTimeoutError extends Error {
   }
 }
 
+/* Radio firmware and this configurator use different settings layouts */
+export class FirmwareMismatchError extends Error {
+  radioIsOlder: boolean;
+  radioVersion: string;
+  constructor(radioIsOlder: boolean, radioVersion: string) {
+    super('Firmware and configurator versions do not match.');
+    this.name = 'FirmwareMismatchError';
+    this.radioIsOlder = radioIsOlder;
+    this.radioVersion = radioVersion;
+  }
+}
+
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
@@ -42,6 +54,21 @@ export function friendlySerialError(err: unknown, stage: 'select' | 'open' | 'sy
   }
 
   /* sync */
+  if (err instanceof FirmwareMismatchError) {
+    const fw = err.radioVersion ? `firmware ${err.radioVersion}` : 'an older firmware';
+    if (err.radioIsOlder) {
+      return (
+        `Your radio is running ${fw}, which is too old for this configurator (v${__APP_VERSION__}). ` +
+        'Update the radio first: click "Update Firmware" below, flash the latest LiteTX release, then connect ' +
+        'again. Your models and settings are kept.'
+      );
+    }
+    return (
+      `Your radio is running ${err.radioVersion ? `firmware ${err.radioVersion}` : 'a newer firmware'}, which is ` +
+      `newer than this configurator (v${__APP_VERSION__}). Reload this page (Ctrl+F5) to get the latest ` +
+      'configurator, then connect again.'
+    );
+  }
   if (err instanceof SerialTimeoutError || /timeout/i.test(msg)) {
     return (
       'The radio did not answer. Make sure it is switched on in VCP mode (hold M while switching on), ' +

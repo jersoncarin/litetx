@@ -98,6 +98,17 @@ bool ltx_sanitize_global(ltx_global_t *g, bool fix)
             a->finder_near_dbm = -40;
         }
     }
+
+    ltx_saved_gps_t *sg = &g->saved_gps;
+    FIX_DEF(sg->valid, 0, 1, 0);
+    if (sg->valid != 0U) {
+        bool bad_gps = (sg->lat_e7 == 0 && sg->lon_e7 == 0) || sg->lat_e7 < -900000000 || sg->lat_e7 > 900000000 ||
+                       sg->lon_e7 < -1800000000 || sg->lon_e7 > 1800000000;
+        if (bad_gps) {
+            ch = true;
+            if (fix) memset(sg, 0, sizeof(*sg));
+        }
+    }
     return ch;
 }
 

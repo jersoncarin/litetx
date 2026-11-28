@@ -231,6 +231,27 @@ void ltx_button_action(ltx_core_t *core, uint8_t action)
         ltx_beep_set_reason(core, LTX_BEEP_SRC_BUTTON);
         ltx_beep_normal(core, LTX_BEEP_MS);
         break;
+    case LTX_BTN_ACT_SAVE_GPS: {
+        bool gps_ok = ((core->telem.seen_mask & LTX_TELEM_SEEN_GPS) != 0U) &&
+                      (core->telem.gps_lat_e7 != 0 || core->telem.gps_lon_e7 != 0) &&
+                      core->telem.gps_lat_e7 >= -900000000 && core->telem.gps_lat_e7 <= 900000000 &&
+                      core->telem.gps_lon_e7 >= -1800000000 && core->telem.gps_lon_e7 <= 1800000000;
+        if (gps_ok) {
+            ltx_saved_gps_t *sg = &core->store.global.saved_gps;
+            sg->valid = 1U;
+            sg->lat_e7 = core->telem.gps_lat_e7;
+            sg->lon_e7 = core->telem.gps_lon_e7;
+            sg->alt_m = core->telem.gps_alt_m;
+            sg->sats = core->telem.gps_sats;
+            core->ram_state_dirty = true;
+            ltx_beep_set_reason(core, LTX_BEEP_SRC_BUTTON);
+            ltx_beep_sequence(core, core->store.global.buzzer.default_freq_hz, 2U);
+        } else {
+            ltx_beep_set_reason(core, LTX_BEEP_SRC_ELRS_ERROR);
+            ltx_beep_error(core);
+        }
+        break;
+    }
     case LTX_BTN_ACT_LED_MODE: {
         uint8_t mode = (uint8_t)((core->store.global.led_mode + 1U) % LTX_LED_MODE_COUNT);
         core->store.global.led_mode = mode;

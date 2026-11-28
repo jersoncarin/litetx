@@ -9,12 +9,15 @@
 
 #include "../include/ltx_internal.h"
 
-/* v4 layout: 4 curves per model, so each model was 20 bytes shorter; everything after the curves moved */
-#define V4_CURVES     4U
-#define V4_CURVES_END (offsetof(ltx_model_t, curves) + V4_CURVES * LTX_CURVE_POINTS)
-#define V4_GROWTH     ((LTX_MAX_CURVES - V4_CURVES) * LTX_CURVE_POINTS)
-#define V4_MODEL_SIZE (sizeof(ltx_model_t) - V4_GROWTH)
-#define V4_CRC_OFFSET (offsetof(ltx_storage_t, models) + LTX_MAX_MODELS * V4_MODEL_SIZE) /* packed, no padding */
+/* v4..v6 had no saved_gps (12 B) at the end of ltx_global_t; v4 also had 4 curves per model */
+#define V6_GLOBAL_GROWTH sizeof(ltx_saved_gps_t)
+#define V6_MODELS_OFF    (offsetof(ltx_storage_t, models) - V6_GLOBAL_GROWTH)
+#define V6_CRC_OFFSET    (V6_MODELS_OFF + LTX_MAX_MODELS * sizeof(ltx_model_t))
+#define V4_CURVES        4U
+#define V4_CURVES_END    (offsetof(ltx_model_t, curves) + V4_CURVES * LTX_CURVE_POINTS)
+#define V4_GROWTH        ((LTX_MAX_CURVES - V4_CURVES) * LTX_CURVE_POINTS)
+#define V4_MODEL_SIZE    (sizeof(ltx_model_t) - V4_GROWTH)
+#define V4_CRC_OFFSET    (V6_MODELS_OFF + LTX_MAX_MODELS * V4_MODEL_SIZE) /* packed, no padding */
 
 static uint32_t storage_crc(const ltx_storage_t *s)
 {
@@ -73,7 +76,7 @@ bool ltx_save_if_changed(ltx_core_t *core)
     return ltx_core_save_to_flash(core);
 }
 
-/* Grows a valid v4 image in place to the v5 layout. The new curves get the default line. */
+/* Grows a valid v4 image in place to the v7 layout. New curves get the default line. */
 static bool storage_grow_v4(ltx_storage_t *s)
 {
     uint8_t *b = (uint8_t *)s;
@@ -82,30 +85,41 @@ static bool storage_grow_v4(ltx_storage_t *s)
     if (ltx_crc32_ieee(b, (uint32_t)V4_CRC_OFFSET) != crc) return false;
 
     /* last model first, so no model is overwritten before it has moved */
-    uint8_t *models = b + offsetof(ltx_storage_t, models);
+    uint8_t *src_base = b + V6_MODELS_OFF;
+    uint8_t *dst_base = b + offsetof(ltx_storage_t, models);
     for (int i = LTX_MAX_MODELS - 1; i >= 0; i--) {
-        uint8_t *src = models + (size_t)i * V4_MODEL_SIZE;
-        uint8_t *dst = models + (size_t)i * sizeof(ltx_model_t);
+        uint8_t *src = src_base + (size_t)i * V4_MODEL_SIZE;
+        uint8_t *dst = dst_base + (size_t)i * sizeof(ltx_model_t);
         memmove(dst + V4_CURVES_END + V4_GROWTH, src + V4_CURVES_END, V4_MODEL_SIZE - V4_CURVES_END);
         memmove(dst, src, V4_CURVES_END);
         for (unsigned c = V4_CURVES; c < LTX_MAX_CURVES; c++) ltx_curve_defaults(s->models[i].curves[c]);
     }
+    memset(&s->global.saved_gps, 0, sizeof(s->global.saved_gps));
     return true;
 }
 
-/* Upgrades a valid v4 / v5 image in place. Their Receiver ID byte and rf_reserved still hold the
- * removed per-model RF settings, so the ID starts at 0. */
+/* Upgrades a valid v4 / v5 / v6 image in place to v7. */
 static bool storage_upgrade(ltx_storage_t *s)
 {
     if (s->magic != LTX_STORAGE_MAGIC) return false;
-    if (s->version == 4U) {
+    uint8_t ver = s->version;
+    if (ver == 4U) {
         if (!storage_grow_v4(s)) return false;
-    } else if (s->version != 5U || storage_crc(s) != s->crc32) {
+    } else if (ver == 5U || ver == 6U) {
+        uint8_t *b = (uint8_t *)s;
+        uint32_t crc;
+        memcpy(&crc, b + V6_CRC_OFFSET, sizeof(crc));
+        if (ltx_crc32_ieee(b, (uint32_t)V6_CRC_OFFSET) != crc) return false;
+        memmove(b + offsetof(ltx_storage_t, models), b + V6_MODELS_OFF, LTX_MAX_MODELS * sizeof(ltx_model_t));
+        memset(&s->global.saved_gps, 0, sizeof(s->global.saved_gps));
+    } else {
         return false;
     }
-    for (int i = 0; i < LTX_MAX_MODELS; i++) {
-        s->models[i].crsf_model_id = 0;
-        memset(s->models[i].rf_reserved, 0, sizeof(s->models[i].rf_reserved));
+    if (ver == 4U || ver == 5U) {
+        for (int i = 0; i < LTX_MAX_MODELS; i++) {
+            s->models[i].crsf_model_id = 0;
+            memset(s->models[i].rf_reserved, 0, sizeof(s->models[i].rf_reserved));
+        }
     }
     ltx_storage_seal(s);
     return true;
