@@ -204,8 +204,6 @@ export function App() {
                   writeElrsParam={writeElrsParam}
                   startElrsCommand={startElrsCommand}
                   cancelElrsCommand={cancelElrsCommand}
-                  sendMspV2={sendMspV2}
-                  setNotice={setNotice}
                 />
               )}
 

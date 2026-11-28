@@ -4,7 +4,6 @@ import {
   LtxModelConfig,
   LtxElrsLuaState,
   LtxElrsField,
-  MSP2_LTX_ELRS_CMD,
   elrsScanStateLabel,
   formatElrsSwVer,
   ELRS_SCAN_FAILED,
@@ -27,8 +26,6 @@ interface ElrsPageProps {
   writeElrsParam: Radio['writeElrsParam'];
   startElrsCommand: Radio['startElrsCommand'];
   cancelElrsCommand: Radio['cancelElrsCommand'];
-  sendMspV2: Radio['sendMspV2'];
-  setNotice: Radio['setNotice'];
 }
 
 /* Dynamic CRSF parameter page (0x28/0x29/0x2B/0x2C/0x2D) */
@@ -45,24 +42,8 @@ export function ElrsPage({
   writeElrsParam,
   startElrsCommand,
   cancelElrsCommand,
-  sendMspV2,
-  setNotice,
 }: ElrsPageProps) {
   const rfMode: 'off' | 'internal' = globalCfg.rfOff ? 'off' : 'internal';
-
-  const triggerElrsCmd = async (cmd: 0 | 1) => {
-    const label = cmd === 0 ? 'Bind' : 'Enable WiFi';
-    const res = await sendMspV2(MSP2_LTX_ELRS_CMD, new Uint8Array([cmd]), true, `MSP2_LTX_ELRS_CMD_${label}`);
-    if (res && res.ok) {
-      setNotice(
-        cmd === 0
-          ? 'ELRS Bind started — power on your receiver in bind mode.'
-          : 'ELRS WiFi started — connect to the ExpressLRS TX WiFi network (10.0.0.1).',
-      );
-    } else {
-      setNotice(`Could not start ${label}. Make sure RF is ON and the ELRS module is responding.`);
-    }
-  };
 
   const selectRfModule = async (mode: 'off' | 'internal') => {
     clearElrsModalTimers();
@@ -216,7 +197,7 @@ export function ElrsPage({
           </label>
         </div>
 
-        <div className="setting-item">
+        <div className="setting-item" style={{ marginBottom: 0 }}>
           <span className="setting-label">Receiver / Model ID</span>
           <div className="setting-control">
             <NumberInput
@@ -229,32 +210,6 @@ export function ElrsPage({
               }}
             />
             <span style={{ fontSize: '0.88em', color: '#475569', fontWeight: 600 }}>0..63</span>
-          </div>
-        </div>
-
-        <div className="setting-item" style={{ marginBottom: 0 }}>
-          <span className="setting-label">ELRS Actions</span>
-          <div className="setting-control">
-            <button
-              type="button"
-              className="small-btn"
-              disabled={rfMode === 'off'}
-              onClick={() => {
-                triggerElrsCmd(0);
-              }}
-            >
-              Bind
-            </button>
-            <button
-              type="button"
-              className="small-btn ghost"
-              disabled={rfMode === 'off'}
-              onClick={() => {
-                triggerElrsCmd(1);
-              }}
-            >
-              Enable WiFi
-            </button>
           </div>
         </div>
       </div>

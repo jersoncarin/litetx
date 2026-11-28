@@ -7,7 +7,7 @@ LiteTX controls the T8L's built-in **ExpressLRS** module directly with live tele
 You can start ExpressLRS Binding in two ways:
 
 - **From the radio (default shortcut):** Hold the **`M`** button for **2 seconds**.
-- **From the WebUI:** Open **RF Settings → RF Module** and click **Bind** under **ELRS Actions**.
+- **From the WebUI:** Open **RF Settings → RF Module**, find **Bind**, and click **Start**.
 
 *(If you use an ExpressLRS Binding Phrase, your receiver connects automatically without pressing Bind.)*
 
