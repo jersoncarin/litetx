@@ -1,6 +1,6 @@
-# 6. ELRS, Finder & Passthrough
+# 6. ELRS, Telemetry & Finder
 
-LiteTX controls the T8L's built-in **ExpressLRS** module directly with live telemetry and full parameter access.
+LiteTX controls the T8L's built-in **ExpressLRS** module directly with live telemetry, lost-model recovery, and full parameter access.
 
 ## Binding a Receiver
 
@@ -33,6 +33,27 @@ Use **ELRS Finder** to walk straight toward a downed aircraft using live signal 
   - Adjust **Far dBm** (default `-110 dBm`) and **Near dBm** (default `-40 dBm`) in the WebUI to match your flying spot.
 - **When disconnected / no link:**
   - **All 4 bar LEDs blink slowly** with a slow beep so you know right away there is no link yet, until the signal comes back or you turn Finder off.
+
+## Last Saved GPS Coordinates (Crash Recovery)
+
+If your aircraft has a GPS module, LiteTX lets you capture its last known location right on the radio so you can retrieve it later in the WebUI:
+
+1. Assign **Save Last Coordinates** to any button shortcut (**Switches → Buttons & LEDs**) or to a switch via **Special Functions → Radio Action**.
+2. Trigger that button or switch whenever you have a valid GPS fix — or even right after a crash once the link drops (the radio remembers the last received GPS fix in memory until power-off).
+   - **Valid GPS fix:** Saves the coordinates (latitude, longitude, altitude, satellites) and plays a **double confirmation beep**. They are written to radio storage automatically when you power off, just like your settings.
+   - **No GPS / no valid fix:** Plays a **long error beep** and leaves any previously saved coordinates untouched.
+3. Connect the radio to the WebUI and open **RF Settings → ELRS Finder** to view **Last Saved GPS Coordinates**:
+   - **Copy:** Copies `latitude, longitude` to your clipboard.
+   - **Open Map:** Opens the exact spot in **Google Maps**.
+   - **Clear:** Removes the saved coordinates from the radio.
+
+## Live Telemetry (`Telemetry`)
+
+Open the **Telemetry** tab right after **RF Settings** to monitor live ExpressLRS sensors from your bound receiver and flight controller:
+
+- **Summary Dashboard:** Live **RF Link** (LQ %, RSSI, SNR, TX power, active antenna), **Aircraft Battery** (voltage, current, mAh used, %), **Attitude** (live artificial horizon with pitch, roll, yaw, and flight mode), and **GPS & Altitude** (satellites, altitude, speed, heading, vario, and one-click **Copy GPS**).
+- **Sensor Table:** Shows every sensor your aircraft is actively sending (`1RSS`, `2RSS`, `RQly`, `RSNR`, `TRSS`, `TQly`, `TPWR`, `RxBt`, `Curr`, `Capa`, `Bat%`, `FM`, `Ptch`, `Roll`, `Yaw`, `GPS`, `GSpd`, `Hdg`, `Alt`, `BAlt`, `VSpd`, `Sats`) with live **Min / Max** tracking in the browser.
+- **Reset Min/Max** clears browser-recorded highs and lows for a fresh test; **Clear** resets the live discovered sensor list when switching aircraft. Live telemetry stays in memory only and never wears down radio storage.
 
 ## Updating the Built-In ELRS Module (Passthrough)
 

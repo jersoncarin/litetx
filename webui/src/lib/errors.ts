@@ -1,3 +1,5 @@
+import { APP_VERSION } from './constants';
+
 export class SerialTimeoutError extends Error {
   constructor(message: string) {
     super(message);
@@ -55,18 +57,18 @@ export function friendlySerialError(err: unknown, stage: 'select' | 'open' | 'sy
 
   /* sync */
   if (err instanceof FirmwareMismatchError) {
-    const fw = err.radioVersion ? `firmware ${err.radioVersion}` : 'an older firmware';
     if (err.radioIsOlder) {
+      const fw = err.radioVersion ? `firmware ${err.radioVersion}` : 'an older firmware';
       return (
-        `Your radio is running ${fw}, which is too old for this configurator (v${__APP_VERSION__}). ` +
-        'Update the radio first: click "Update Firmware" below, flash the latest LiteTX release, then connect ' +
-        'again. Your models and settings are kept.'
+        `Your radio is running ${fw}, which is older than this configurator (v${APP_VERSION}). ` +
+        'Click "Firmware Flasher" below to update your radio to the latest LiteTX release, then connect again. ' +
+        'Your models and settings will be kept.'
       );
     }
+    const fw = err.radioVersion ? `firmware ${err.radioVersion}` : 'a newer firmware';
     return (
-      `Your radio is running ${err.radioVersion ? `firmware ${err.radioVersion}` : 'a newer firmware'}, which is ` +
-      `newer than this configurator (v${__APP_VERSION__}). Reload this page (Ctrl+F5) to get the latest ` +
-      'configurator, then connect again.'
+      `Your radio is running ${fw}, which is newer than this configurator (v${APP_VERSION}). ` +
+      'Hard-refresh this page (Ctrl+F5) to load the latest configurator, then connect again.'
     );
   }
   if (err instanceof SerialTimeoutError || /timeout/i.test(msg)) {

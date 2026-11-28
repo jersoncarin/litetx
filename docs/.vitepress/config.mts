@@ -31,7 +31,7 @@ export default defineConfig({
         items: [
           { text: '4. Models, Mixes & Outputs', link: '/guide/models-and-mixer' },
           { text: '5. Switches, Buttons & LEDs', link: '/guide/switches-and-buttons' },
-          { text: '6. ELRS, Finder & Passthrough', link: '/guide/elrs-and-finder' },
+          { text: '6. ELRS, Telemetry & Finder', link: '/guide/elrs-and-finder' },
           { text: '7. Backup, Alarms & Help', link: '/guide/backup-and-system' },
         ],
       },

@@ -51,5 +51,10 @@ The WebUI header includes two quick diagnostic badges when connected:
 - Go to **RF Settings → RF Module** and switch **RF** back **ON** (or press **`M + Power`**).
 - If you just finished flashing the ELRS module over Passthrough, power-cycle the radio once cleanly.
 
+### "Your radio is running firmware vX.X.X, which is older/newer than this configurator"
+- The radio firmware and WebUI configurator are from different versions.
+- If your **radio is older**, click **Firmware Flasher** right on the connect screen, flash the latest `litetx_t8l.bin`, then connect again (your models and settings are kept automatically).
+- If the **configurator is older**, hard-refresh the browser page (**`Ctrl + F5`**) to load the latest version.
+
 ### Radio won't boot after a failed flash
 - Unplug USB, hold **`SA + SD + M + Power`** for ~1 second while plugging in USB, then re-flash `litetx_t8l.bin` using **Firmware Flasher**.

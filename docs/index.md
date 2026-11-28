@@ -32,15 +32,15 @@ features:
     link: /guide/models-and-mixer
     linkText: Models & mixer
   - icon: 📡
-    title: Full ExpressLRS Control
-    details: Edit TX and RX parameters live, assign per-model Receiver IDs (0–63), and flash the internal module over USB passthrough.
+    title: Full ExpressLRS & Telemetry
+    details: Edit TX/RX parameters live, assign per-model Receiver IDs (0–63), watch live ELRS telemetry sensors, and flash over USB passthrough.
     link: /guide/elrs-and-finder
-    linkText: ELRS & passthrough
+    linkText: ELRS & telemetry
   - icon: 🧭
-    title: Built-in ELRS Finder
-    details: Geiger-style beeps and bar LEDs speed up as you walk closer to a downed model, and blink all 4 LEDs when there is no link.
+    title: ELRS Finder & Last Saved GPS
+    details: Geiger-style beeps and bar LEDs guide you to a downed model, plus Save Last Coordinates stores your last GPS fix for Google Maps recovery.
     link: /guide/elrs-and-finder#elrs-finder-lost-model-locator
-    linkText: How Finder works
+    linkText: Finder & GPS recovery
   - icon: 🎯
     title: AUTO Switch & Stick Detect
     details: Pick AUTO on any switch or source dropdown, flick a switch or move a stick on the radio, and it assigns itself immediately.

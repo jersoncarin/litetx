@@ -144,6 +144,14 @@ export function useRadio() {
       }
 
       const mdRes = await sendMspV2(MSP2_LTX_GET_MODEL, new Uint8Array([0xff]), true, 'MSP2_LTX_GET_MODEL');
+      if (requireInitial && mdRes && mdRes.ok && mdRes.payload.length !== LTX_MODEL_SIZE) {
+        let radioVersion = '';
+        const verRes = await sendMspV2(MSP_FC_VERSION, new Uint8Array(0), false, 'MSP_FC_VERSION');
+        if (verRes && verRes.ok && verRes.payload.length >= 3) {
+          radioVersion = `v${verRes.payload[0]}.${verRes.payload[1]}.${verRes.payload[2]}`;
+        }
+        throw new FirmwareMismatchError(mdRes.payload.length < LTX_MODEL_SIZE, radioVersion);
+      }
       if (mdRes && mdRes.ok && mdRes.payload.length >= LTX_MODEL_SIZE) {
         nextModel = unpackModelConfig(mdRes.payload);
         setModelCfg(nextModel);

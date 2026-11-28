@@ -39,7 +39,7 @@ Assign up to **8 switch-triggered actions (`SF1` – `SF8`)** per model:
 | **RF Power** | Forces internal RF Off or On while the switch is active (restores global RF setting when turned off). |
 | **Reset Trims** | Zeroes all 4 trims of the active model when triggered. |
 | **ELRS Finder** | Runs the lost-model ELRS Finder while the switch is active. |
-| **Radio Action** | Runs any button action (Next/Prev Model, Bind, WiFi, Toggle RF, Mute, LED Mode, etc.) when the switch turns on. |
+| **Radio Action** | Runs any button action (Next/Prev Model, Bind, WiFi, Toggle RF, ELRS Finder, **Save Last Coordinates**, Mute, LED Mode, etc.) when the switch turns on. |
 
 ## M & Power Buttons (`Switches → Buttons & LEDs`)
 
