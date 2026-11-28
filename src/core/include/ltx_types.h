@@ -14,11 +14,11 @@
 
 #define LTX_NAME          "LiteTX"
 #define LTX_SLOGAN        "Keep it simple!"
-#define LTX_VERSION_STR   "v1.0.3"
+#define LTX_VERSION_STR   "v1.0.4"
 #define LTX_AUTHOR_STR    "Jerson Carin"
 #define LTX_VERSION_MAJOR 1
 #define LTX_VERSION_MINOR 0
-#define LTX_VERSION_PATCH 3
+#define LTX_VERSION_PATCH 4
 
 #define LTX_STORAGE_MAGIC   0x4C545831UL /* "LTX1" */
 #define LTX_STORAGE_VERSION 7 /* v7: saved_gps in global. v4 / v5 / v6 images are upgraded, older use defaults. */
