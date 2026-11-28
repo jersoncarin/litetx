@@ -773,7 +773,8 @@ export function unpackElrsLuaState(p: Uint8Array): LtxElrsLuaState {
   const swVer = dv.getUint32(32, true);
   const fields: LtxElrsField[] = [];
 
-  for (let i = 0; i < totalFields && i < 14; i++) {
+  const maxFields = Math.floor((p.length - 36) / 151);
+  for (let i = 0; i < totalFields && i < maxFields; i++) {
     const b = 36 + i * 151;
     if (b + 151 > p.length) break;
     const fieldId = p[b];

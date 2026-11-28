@@ -41,7 +41,7 @@
 #define LTX_POWER_ON_HOLD_MS  1500U
 #define LTX_POWER_OFF_HOLD_MS 1500U
 
-#define LTX_ELRS_MAX_FIELDS   14
+#define LTX_ELRS_MAX_FIELDS   20
 #define LTX_ELRS_MAX_MODEL_ID 63U /* CRSF Receiver / Model ID 0..63 (64 ELRS module slots) */
 
 #define LTX_ELRS_SCAN_IDLE   0
