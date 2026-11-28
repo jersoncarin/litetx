@@ -540,6 +540,9 @@ static void usb_hw_off(void)
     _SetCNTR(CTRL_FRST);
     _SetISTR(0);
     _SetCNTR(CTRL_FRST | CTRL_PD);
+    EXTI_ClrITPendBit(EXTI_LINE17);
+    NVIC_ClearPendingIRQ(USB_LP_IRQn);
+    NVIC_ClearPendingIRQ(USBWakeUp_IRQn);
     g_dev_state = USB_STATE_UNCONNECTED;
     g_vcp_tx_busy = false;
     g_vcp_need_zlp = false;
@@ -556,6 +559,9 @@ static void usb_hw_on(void)
     NVIC_InitType nvic;
     EXTI_InitType exti;
 
+    NVIC_DisableIRQ(USB_LP_IRQn);
+    NVIC_DisableIRQ(USBWakeUp_IRQn);
+
     /* 96 MHz PLL / 2 = 48 MHz USB clock */
     RCC_ConfigUsbClk(RCC_USBCLK_SRC_PLLCLK_DIV2);
     RCC_EnableAPB1PeriphClk(RCC_APB1_PERIPH_USB, ENABLE);
@@ -563,6 +569,14 @@ static void usb_hw_on(void)
     RCC_EnableAPB1PeriphReset(RCC_APB1_PERIPH_USB, DISABLE);
 
     EXTI_ClrITPendBit(EXTI_LINE17);
+    NVIC_ClearPendingIRQ(USB_LP_IRQn);
+    NVIC_ClearPendingIRQ(USBWakeUp_IRQn);
+
+    /* Initialize USB library state (pInformation, pProperty) before enabling IRQs */
+    usb_fill_serial_from_uid();
+    _ClrDPCtrl();
+    USB_Init();
+
     exti.EXTI_Line = EXTI_LINE17;
     exti.EXTI_Mode = EXTI_Mode_Interrupt;
     exti.EXTI_Trigger = EXTI_Trigger_Rising;
@@ -580,15 +594,15 @@ static void usb_hw_on(void)
     nvic.NVIC_IRQChannelSubPriority = 0;
     nvic.NVIC_IRQChannelCmd = ENABLE;
     NVIC_Init(&nvic);
-
-    usb_fill_serial_from_uid();
-    _ClrDPCtrl();
-    USB_Init();
 }
 
 void USB_LP_IRQHandler(void)
 {
     wIstr = _GetISTR();
+    if (pInformation == NULL || pProperty == NULL) {
+        _SetISTR(0);
+        return;
+    }
 
     if ((wIstr & STS_CTRS & wInterrupt_Mask) != 0U) {
         USB_CorrectTransferLp();
