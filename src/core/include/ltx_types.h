@@ -14,11 +14,11 @@
 
 #define LTX_NAME          "LiteTX"
 #define LTX_SLOGAN        "Keep it simple!"
-#define LTX_VERSION_STR   "v1.0.0"
+#define LTX_VERSION_STR   "v1.0.2"
 #define LTX_AUTHOR_STR    "Jerson Carin"
 #define LTX_VERSION_MAJOR 1
 #define LTX_VERSION_MINOR 0
-#define LTX_VERSION_PATCH 0
+#define LTX_VERSION_PATCH 2
 
 #define LTX_STORAGE_MAGIC   0x4C545831UL /* "LTX1" */
 #define LTX_STORAGE_VERSION 6 /* v6: Receiver ID byte reset. v4 / v5 images are upgraded, older ones use defaults. */

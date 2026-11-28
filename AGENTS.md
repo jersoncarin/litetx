@@ -18,3 +18,5 @@
 - C macro rule (enforced by `tools/format.py`): every `#define` / `#undef` goes at the top of the file, after includes and before the first function (inline functions included).
 - Comments (C and WebUI): few, short, plain, and formal. Explain why, hardware facts, frame layouts, units/ranges, or tricky edge cases. Mention EdgeTX only where an implementation directly follows EdgeTX (e.g. `expou()`). No banners (`/* ---- */`), no ALL-CAPS headings, no numbered sections, no issue tags, no obvious comments.
 - WebUI changes: avoid `void` expression calls (e.g. `void fn()`); call functions directly or use block-body handlers. Run `npx tsc -b` and `npx vite build` in `webui/`, then stop. Do not start the dev server or open a browser preview.
+- Version bumps: when asked to update the version, update `src/core/include/ltx_types.h` (`LTX_VERSION_STR`, `LTX_VERSION_MAJOR`, `LTX_VERSION_MINOR`, `LTX_VERSION_PATCH`), `webui/package.json`, and `docs/package.json`, then rebuild the firmware (`mingw32-make -j8 t8l`).
+- Commit names: after any fix, feature, or code change, include a short conventional commit message at the end of the reply.
