@@ -8,7 +8,7 @@ interface BrandLogoProps {
  * and the "Keep it simple!" tagline underneath. */
 export function BrandLogo({ variant = 'bar' }: BrandLogoProps) {
   return (
-    <div className={`brand brand-${variant}`}>
+    <a href="/" className={`brand brand-${variant}`} title="LiteTX Home">
       <svg className="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
         <defs>
           <linearGradient id="ltx-brand-grad" x1="0" y1="0" x2="1" y2="1">
@@ -34,6 +34,6 @@ export function BrandLogo({ variant = 'bar' }: BrandLogoProps) {
         </div>
         <span className="brand-tagline">Keep it simple!</span>
       </div>
-    </div>
+    </a>
   );
 }

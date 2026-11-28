@@ -1349,6 +1349,13 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 10px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.brand:hover {
+  opacity: 0.9;
 }
 
 .brand-mark {
