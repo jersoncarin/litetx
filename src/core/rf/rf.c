@@ -34,11 +34,35 @@ void ltx_reset_crsf_rx(ltx_core_t *core)
     core->elrs_rd_len = 0;
 }
 
+/* Tracks cold OFF -> ON transitions so UART TX stays quiet while the ESP ROM boots */
+void ltx_int_rf_power(ltx_core_t *core, bool on)
+{
+    bool cold_on = on && !core->int_rf_powered;
+    core->int_rf_powered = on;
+    core->hal->int_rf_set_power(on);
+    if (cold_on) {
+        core->elrs_tx_quiet_active = true;
+        core->elrs_tx_ready_ms = core->hal->millis() + LTX_ELRS_TX_QUIET_MS;
+    } else if (!on) {
+        core->elrs_tx_quiet_active = false;
+    }
+}
+
+bool ltx_elrs_tx_quiet(ltx_core_t *core, uint32_t now_ms)
+{
+    if (!core->elrs_tx_quiet_active) return false;
+    if ((int32_t)(now_ms - core->elrs_tx_ready_ms) >= 0) {
+        core->elrs_tx_quiet_active = false;
+        return false;
+    }
+    return true;
+}
+
 void ltx_set_rf(ltx_core_t *core, bool on)
 {
     core->rf_restore_pending = false;
     core->int_rf_active = on;
-    core->hal->int_rf_set_power(on);
+    ltx_int_rf_power(core, on);
     ltx_reset_link(core);
     ltx_reset_crsf_rx(core);
     ltx_rc_sync_reset(core);
@@ -84,7 +108,8 @@ uint32_t ltx_rc_period_us(const ltx_core_t *core)
 void ltx_core_rc_service(ltx_core_t *core)
 {
     ltx_rc_sched_t *s = &core->rc_sched;
-    if (!ltx_rf_state(core->power_state) || !core->int_rf_active || core->startup_warn_pending) {
+    if (!ltx_rf_state(core->power_state) || !core->int_rf_active || core->startup_warn_pending ||
+        ltx_elrs_tx_quiet(core, core->hal->millis())) {
         s->armed = false;
         return;
     }

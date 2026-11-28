@@ -20,6 +20,7 @@ static void crsf_handle_frame(ltx_core_t *core, const uint8_t *frame, uint16_t l
 
     core->int_rf_last_rx_ms = core->hal->millis();
     core->elrs_rx_seen = true;
+    core->elrs_tx_quiet_active = false;
     if (core->elrs_id_pending) {
         core->elrs_id_pending = false;
         ltx_elrs_send_model_id(core);

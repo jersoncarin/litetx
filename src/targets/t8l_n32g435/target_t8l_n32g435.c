@@ -13,6 +13,8 @@
 #define N32_UART_TXC_LOOPS      100000UL
 #define N32_UART_TX_WAIT_MS     200U
 #define N32_ELRS_BOOT_PULSE_MS  50U
+#define N32_ELRS_BOOT_SETUP_MS  10U   /* GPIO0 / UART settle time before raising EN */
+#define N32_ELRS_OFF_MIN_MS     50U   /* minimum off-time before re-enabling ELRS power */
 #define N32_IWDG_RELOAD_3S      3750U /* LSI ~40 kHz / 32 = 1250 Hz -> ~3.0 s */
 #define N32_FLASH_STORAGE_SIZE  (N32_FLASH_DFU_FLAG_PAGE - N32_FLASH_STORAGE_BASE)
 #define N32_DFU_FLAG_WORD_ENTER 0x00015A59UL /* byte 1 = 0x5A enters factory bootloader */
@@ -32,6 +34,10 @@ static volatile uint16_t g_uart1_rx_tail = 0;
 static uint8_t g_uart1_tx_ring[N32_UART1_TX_SZ];
 static volatile uint16_t g_uart1_tx_head = 0;
 static volatile uint16_t g_uart1_tx_tail = 0;
+static uint32_t g_uart1_baud = LTX_INT_CRSF_BAUD;
+static bool g_int_rf_powered = false;
+static bool g_int_rf_was_on = false;
+static uint32_t g_int_rf_off_ms = 0;
 
 static volatile bool g_reset_req = false;
 static volatile uint32_t g_reset_at_ms = 0;
@@ -143,9 +149,8 @@ static void n32_gpio_init(void)
     g.GPIO_Slew_Rate = GPIO_Slew_Rate_High;
     GPIO_InitPeripheral(GPIOB, &g);
 
-    /* Internal ELRS control: PB13 power off, PB14 GPIO0 high for normal boot */
-    GPIO_ResetBits(GPIOB, GPIO_PIN_13);
-    GPIO_SetBits(GPIOB, GPIO_PIN_14);
+    /* Internal ELRS control: PB13 EN and PB14 GPIO0 both low while powered off to avoid back-powering */
+    GPIO_ResetBits(GPIOB, GPIO_PIN_13 | GPIO_PIN_14);
     GPIO_InitStruct(&g);
     g.Pin = GPIO_PIN_13 | GPIO_PIN_14;
     g.GPIO_Mode = GPIO_Mode_Out_PP;
@@ -180,19 +185,44 @@ static void n32_gpio_init(void)
     g.GPIO_Alternate = GPIO_AF2_TIM3;
     GPIO_InitPeripheral(GPIOB, &g);
 
-    /* Internal ELRS UART: PA9 TX, PA10 RX (AF4) */
+    /* Internal ELRS UART: start high-Z analog until RF power is enabled */
     GPIO_InitStruct(&g);
-    g.Pin = GPIO_PIN_9;
+    g.Pin = GPIO_PIN_9 | GPIO_PIN_10;
+    g.GPIO_Mode = GPIO_Mode_Analog;
+    g.GPIO_Pull = GPIO_No_Pull;
+    GPIO_InitPeripheral(GPIOA, &g);
+}
+
+static void n32_uart1_pins_enable(void)
+{
+    GPIO_InitType g;
+
+    GPIO_InitStruct(&g);
+    g.Pin = GPIO_PIN_9 | GPIO_PIN_10;
     g.GPIO_Mode = GPIO_Mode_AF_PP;
     g.GPIO_Pull = GPIO_Pull_Up;
     g.GPIO_Alternate = GPIO_AF4_USART1;
     GPIO_InitPeripheral(GPIOA, &g);
+}
+
+static void n32_uart1_pins_disable(void)
+{
+    GPIO_InitType g;
+
+    NVIC_DisableIRQ(USART1_IRQn);
+    USART_ConfigInt(USART1, USART_INT_TXDE, DISABLE);
+    USART_ConfigInt(USART1, USART_INT_RXDNE, DISABLE);
+    USART_Enable(USART1, DISABLE);
+
+    g_uart1_rx_head = 0;
+    g_uart1_rx_tail = 0;
+    g_uart1_tx_head = 0;
+    g_uart1_tx_tail = 0;
 
     GPIO_InitStruct(&g);
-    g.Pin = GPIO_PIN_10;
-    g.GPIO_Mode = GPIO_Mode_AF_PP;
-    g.GPIO_Pull = GPIO_Pull_Up;
-    g.GPIO_Alternate = GPIO_AF4_USART1;
+    g.Pin = GPIO_PIN_9 | GPIO_PIN_10;
+    g.GPIO_Mode = GPIO_Mode_Analog;
+    g.GPIO_Pull = GPIO_No_Pull;
     GPIO_InitPeripheral(GPIOA, &g);
 }
 
@@ -399,7 +429,7 @@ static void n32_init(void)
     n32_gpio_init();
     n32_adc_init();
     n32_buzzer_init();
-    n32_uart1_config(LTX_INT_CRSF_BAUD);
+    g_uart1_baud = LTX_INT_CRSF_BAUD;
     n32_iwdg_init();
 
     /* Clear post-update 0x5A/0xFF marker so the next reboot does not drop back into DFU */
@@ -416,9 +446,9 @@ void USART1_IRQHandler(void)
 {
     uint32_t sts = USART1->STS;
 
-    if ((sts & (USART_FLAG_RXDNE | USART_FLAG_OREF)) != 0UL) {
+    if ((sts & (USART_FLAG_RXDNE | USART_FLAG_OREF | USART_FLAG_FEF | USART_FLAG_NEF)) != 0UL) {
         uint8_t b = (uint8_t)USART1->DAT;
-        if ((sts & USART_FLAG_RXDNE) != 0UL) {
+        if ((sts & (USART_FLAG_RXDNE | USART_FLAG_FEF | USART_FLAG_NEF)) == USART_FLAG_RXDNE) {
             uint16_t next = (uint16_t)((g_uart1_rx_head + 1U) % N32_UART1_RX_SZ);
             if (next != g_uart1_rx_tail) {
                 g_uart1_rx_ring[g_uart1_rx_head] = b;
@@ -531,16 +561,44 @@ static void n32_buzzer_stop(void)
 
 static void n32_int_rf_set_power(bool enabled)
 {
-    if (enabled) {
-        /* Keep ESP GPIO0 high for normal firmware boot */
-        n32_gpio_write(LTX_PIN_INT_ELRS_BOOT, true);
+    if (!enabled) {
+        if (g_int_rf_powered) g_int_rf_off_ms = g_systick_ms;
+        g_int_rf_powered = false;
+        n32_uart1_pins_disable();
+        n32_gpio_write(LTX_PIN_INT_ELRS_BOOT, false);
+        n32_gpio_write(LTX_PIN_INT_ELRS_EN, false);
+        return;
     }
-    n32_gpio_write(LTX_PIN_INT_ELRS_EN, enabled);
+
+    if (g_int_rf_powered) {
+        n32_gpio_write(LTX_PIN_INT_ELRS_BOOT, true);
+        n32_gpio_write(LTX_PIN_INT_ELRS_EN, true);
+        return;
+    }
+
+    n32_gpio_write(LTX_PIN_INT_ELRS_EN, false);
+    if (g_int_rf_was_on) {
+        uint32_t off_ms = (uint32_t)(g_systick_ms - g_int_rf_off_ms);
+        if (off_ms < N32_ELRS_OFF_MIN_MS) {
+            n32_delay_ms(N32_ELRS_OFF_MIN_MS - off_ms);
+        }
+    }
+    n32_gpio_write(LTX_PIN_INT_ELRS_BOOT, true);
+    n32_uart1_pins_enable();
+    n32_uart1_config(g_uart1_baud);
+    n32_delay_ms(N32_ELRS_BOOT_SETUP_MS);
+    n32_gpio_write(LTX_PIN_INT_ELRS_EN, true);
+    g_int_rf_powered = true;
+    g_int_rf_was_on = true;
 }
 
 static void n32_int_rf_set_baud(uint32_t baud)
 {
-    n32_uart1_config(baud);
+    if (baud == 0UL) baud = LTX_INT_CRSF_BAUD;
+    g_uart1_baud = baud;
+    if (g_int_rf_powered) {
+        n32_uart1_config(baud);
+    }
 }
 
 static void n32_int_rf_enter_bootloader(void)
@@ -548,8 +606,12 @@ static void n32_int_rf_enter_bootloader(void)
     /* Hold ESP GPIO0 (PB14) low across an EN (PB13) power cycle to enter ROM loader */
     n32_gpio_write(LTX_PIN_INT_ELRS_EN, false);
     n32_gpio_write(LTX_PIN_INT_ELRS_BOOT, false);
+    n32_uart1_pins_enable();
+    n32_uart1_config(g_uart1_baud);
     n32_delay_ms(N32_ELRS_BOOT_PULSE_MS);
     n32_gpio_write(LTX_PIN_INT_ELRS_EN, true);
+    g_int_rf_powered = true;
+    g_int_rf_was_on = true;
 }
 
 static void n32_int_rf_exit_bootloader(void)
@@ -557,12 +619,16 @@ static void n32_int_rf_exit_bootloader(void)
     n32_gpio_write(LTX_PIN_INT_ELRS_EN, false);
     n32_gpio_write(LTX_PIN_INT_ELRS_BOOT, true);
     n32_delay_ms(N32_ELRS_BOOT_PULSE_MS);
+    n32_uart1_pins_enable();
+    n32_uart1_config(g_uart1_baud);
     n32_gpio_write(LTX_PIN_INT_ELRS_EN, true);
+    g_int_rf_powered = true;
+    g_int_rf_was_on = true;
 }
 
 static void n32_int_rf_send(const uint8_t *data, uint16_t len)
 {
-    if (data == NULL || len == 0U) return;
+    if (!g_int_rf_powered || data == NULL || len == 0U) return;
     for (uint16_t i = 0; i < len; i++) {
         uint16_t next = (uint16_t)((g_uart1_tx_head + 1U) % N32_UART1_TX_SZ);
         if (next == g_uart1_tx_tail) {

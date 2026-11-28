@@ -200,8 +200,11 @@ typedef struct {
     uint32_t flash_crc;
 
     bool int_rf_active;
+    bool int_rf_powered;
+    bool elrs_tx_quiet_active;   /* suppress UART TX right after cold power-on */
     bool elrs_id_pending;        /* send the Receiver ID right after the next frame from the module */
     bool elrs_rx_seen;           /* at least one valid CRSF frame heard since RF started */
+    uint32_t elrs_tx_ready_ms;   /* end of the cold power-on TX quiet window */
     uint32_t elrs_boot_until_ms; /* grace window after power-on before discovery counts retries */
     uint32_t int_rf_last_rx_ms;
     uint32_t last_crsf_tx_ms;

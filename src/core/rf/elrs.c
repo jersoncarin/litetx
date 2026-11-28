@@ -99,7 +99,11 @@ void ltx_elrs_start_discovery(ltx_core_t *core, uint8_t target_addr)
         return;
     }
     core->elrs_lua.scan_state = LTX_ELRS_SCAN_PING;
-    ltx_elrs_send_ping(core);
+    if (ltx_elrs_tx_quiet(core, core->hal->millis())) {
+        core->last_elrs_req_ms = core->elrs_tx_ready_ms - LTX_ELRS_RETRY_MS;
+    } else {
+        ltx_elrs_send_ping(core);
+    }
 }
 
 /* Re-reads the active target's fields in place without blanking the UI */
@@ -201,7 +205,7 @@ void ltx_elrs_discovery_tick(ltx_core_t *core, uint32_t now_ms)
         }
         return;
     }
-    if ((st != LTX_ELRS_SCAN_PING && st != LTX_ELRS_SCAN_READ) ||
+    if ((st != LTX_ELRS_SCAN_PING && st != LTX_ELRS_SCAN_READ) || ltx_elrs_tx_quiet(core, now_ms) ||
         (now_ms - core->last_elrs_req_ms) < LTX_ELRS_RETRY_MS) {
         return;
     }

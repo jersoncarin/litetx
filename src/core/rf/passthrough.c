@@ -32,7 +32,8 @@ bool ltx_core_enter_passthrough(ltx_core_t *core)
     core->pt_baud_pending = 0;
     core->pt_baud = LTX_PT_BAUD_DEFAULT;
 
-    core->hal->int_rf_set_power(true);
+    ltx_int_rf_power(core, true);
+    core->elrs_tx_quiet_active = false;
     core->hal->int_rf_set_baud(LTX_PT_BAUD_DEFAULT);
     if (core->hal->int_rf_enter_bootloader) core->hal->int_rf_enter_bootloader();
     ltx_beep_set_reason(core, LTX_BEEP_SRC_ELRS);
@@ -50,11 +51,14 @@ void ltx_core_exit_passthrough(ltx_core_t *core)
     ltx_reset_crsf_rx(core);
     if (core->hal->int_rf_exit_bootloader) {
         core->hal->int_rf_exit_bootloader();
+        core->int_rf_powered = true;
+        core->elrs_tx_quiet_active = true;
+        core->elrs_tx_ready_ms = core->hal->millis() + LTX_ELRS_TX_QUIET_MS;
         ltx_apply_rf(core);
     } else {
         /* no HAL hook: release BOOT (GPIO0 high), power-cycle and re-power later */
         core->hal->gpio_write(LTX_PIN_INT_ELRS_BOOT, true);
-        core->hal->int_rf_set_power(false);
+        ltx_int_rf_power(core, false);
         core->int_rf_active = false;
         core->elrs_lua.scan_state = LTX_ELRS_SCAN_IDLE;
         core->rf_restore_pending = true;

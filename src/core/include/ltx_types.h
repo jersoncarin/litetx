@@ -53,6 +53,7 @@
 #define LTX_DEBOUNCE_MS        20U
 #define LTX_LINK_TIMEOUT_MS    1000U /* link stats expire without a 0x14 frame */
 #define LTX_ELRS_BOOT_GRACE_MS 4000U /* wait for ELRS module boot before counting retries */
+#define LTX_ELRS_TX_QUIET_MS   200U  /* hold UART TX briefly after cold RF power-on while ESP ROM boots */
 #define LTX_ELRS_ALIVE_MS      2000U /* module heard within this long: alive, never auto-shutoff */
 #define LTX_ELRS_RETRY_MS      500U  /* re-send 0x28 / 0x2C after this long without answer */
 #define LTX_ELRS_MAX_RETRIES   5U

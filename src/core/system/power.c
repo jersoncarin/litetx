@@ -36,7 +36,7 @@ void ltx_power_off(ltx_core_t *core)
     ltx_reset_crsf_rx(core);
     ltx_rc_sync_reset(core);
 
-    core->hal->int_rf_set_power(false);
+    ltx_int_rf_power(core, false);
     core->hal->usb_set_mode(LTX_USB_MODE_OFF);
     core->hal->gpio_write(LTX_PIN_PWR_HOLD, false);
     /* Power is still held, so the MCU stays up long enough to play this */
@@ -76,7 +76,7 @@ static void turning_on(ltx_core_t *core, uint32_t now_ms, uint16_t hold_ms)
         core->power_state = LTX_PWR_OFF;
         core->power_led_countdown = 0;
         core->usb_mode = LTX_USB_MODE_OFF;
-        core->hal->int_rf_set_power(false);
+        ltx_int_rf_power(core, false);
         core->hal->gpio_write(LTX_PIN_PWR_HOLD, false);
         return;
     }
@@ -132,7 +132,7 @@ void ltx_power_tick(ltx_core_t *core, uint32_t now_ms)
             core->power_led_countdown = 1;
             core->usb_mode = core->btn_m_down ? LTX_USB_MODE_VCP : LTX_USB_MODE_HID;
             /* Power the ELRS module early so it boots while Power is being held */
-            if (core->store.global.rf_off == 0U) core->hal->int_rf_set_power(true);
+            if (core->store.global.rf_off == 0U) ltx_int_rf_power(core, true);
         }
         break;
     case LTX_PWR_TURNING_ON:  turning_on(core, now_ms, pwr_hold_target); break;

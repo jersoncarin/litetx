@@ -89,6 +89,8 @@ void ltx_buzzer_tick(ltx_core_t *core, uint32_t now_ms);
 
 /* RF module power */
 bool ltx_rf_state(ltx_power_state_t st);
+void ltx_int_rf_power(ltx_core_t *core, bool on);
+bool ltx_elrs_tx_quiet(ltx_core_t *core, uint32_t now_ms);
 void ltx_reset_link(ltx_core_t *core);
 void ltx_reset_crsf_rx(ltx_core_t *core);
 void ltx_set_rf(ltx_core_t *core, bool on);

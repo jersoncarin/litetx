@@ -31,7 +31,7 @@ void ltx_core_boot(ltx_core_t *core, const ltx_hal_t *hal, bool call_hal_init, u
     core->power_state = LTX_PWR_OFF;
     core->usb_mode = LTX_USB_MODE_OFF;
     hal->gpio_write(LTX_PIN_PWR_HOLD, false);
-    hal->int_rf_set_power(false);
+    ltx_int_rf_power(core, false);
     ltx_update_leds(core);
 }
 
@@ -106,7 +106,7 @@ void ltx_core_enter_dfu(ltx_core_t *core)
 {
     core->store.global.dfu_boot_flag = LTX_DFU_FLAG_ENTER;
     ltx_core_save_to_flash(core);
-    core->hal->int_rf_set_power(false);
+    ltx_int_rf_power(core, false);
     core->hal->system_reset(true);
 }
 
@@ -115,7 +115,7 @@ void ltx_core_reboot(ltx_core_t *core)
     if (core->ram_state_dirty || ltx_rf_state(core->power_state)) {
         ltx_save_if_changed(core);
     }
-    core->hal->int_rf_set_power(false);
+    ltx_int_rf_power(core, false);
     core->hal->system_reset(false);
 }
 
@@ -124,7 +124,7 @@ void ltx_core_unplug_battery_reset(ltx_core_t *core)
 {
     const ltx_hal_t *hal = core->hal;
     hal->gpio_write(LTX_PIN_PWR_HOLD, false);
-    hal->int_rf_set_power(false);
+    ltx_int_rf_power(core, false);
     hal->buzzer_stop();
     hal->usb_set_mode(LTX_USB_MODE_OFF);
     ltx_core_boot(core, hal, false, core->flash_write_count);

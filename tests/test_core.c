@@ -692,14 +692,18 @@ static void t_h9(void)
           "TX silent 5 retries did not auto-off: state %u rf_off %u active %d pwr %d", C->elrs_lua.scan_state,
           C->store.global.rf_off, C->int_rf_active, VH->int_rf_powered);
     (void)p0;
-    /* Turning RF back on while still silent waits through the 4s boot grace + 5 retries before auto-off */
+    /* Turning RF back on while still silent holds UART TX quiet during ESP ROM boot, then waits through grace */
+    uint32_t tx_before = VH->int_rf_frame_count;
     ltx_button_action(C, LTX_BTN_ACT_TOGGLE_RF);
     CHECK(C->store.global.rf_off == 0 && C->int_rf_active && C->elrs_lua.scan_state == LTX_ELRS_SCAN_PING,
           "re-enable RF did not retry");
-    step(3500);
-    CHECK(C->store.global.rf_off == 0 && C->int_rf_active && C->elrs_retries == 0,
-          "boot grace counted failures too early: rf_off %u active %d retries %u", C->store.global.rf_off,
-          C->int_rf_active, C->elrs_retries);
+    step(150);
+    CHECK(VH->int_rf_frame_count == tx_before, "UART TX not held quiet during cold RF boot (%u frames)",
+          (unsigned)(VH->int_rf_frame_count - tx_before));
+    step(3350);
+    CHECK(VH->int_rf_frame_count > tx_before && C->store.global.rf_off == 0 && C->int_rf_active && C->elrs_retries == 0,
+          "boot grace counted failures too early: tx %u rf_off %u active %d retries %u",
+          (unsigned)(VH->int_rf_frame_count - tx_before), C->store.global.rf_off, C->int_rf_active, C->elrs_retries);
     step(5000);
     CHECK(C->store.global.rf_off == 1 && !C->int_rf_active && C->elrs_lua.scan_state == LTX_ELRS_SCAN_FAILED,
           "re-enabled silent TX did not auto-off after grace + retries");
