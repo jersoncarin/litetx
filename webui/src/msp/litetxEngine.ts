@@ -17,6 +17,7 @@ export const LTX_MODEL_SIZE = 708; // sizeof(ltx_model_t)
 
 /* MSP / MSPv2 Command IDs */
 export const MSP_FC_VERSION = 3; // reply [major, minor, patch]
+export const MSP_BOARD_INFO = 4; // reply [boardId 4B, hwRev u16, caps u16, nameLen u8, targetName...]
 export const MSP2_LTX_STATUS = 0x4c01;
 export const MSP2_LTX_GET_GLOBAL = 0x4c02;
 export const MSP2_LTX_SET_GLOBAL = 0x4c03;

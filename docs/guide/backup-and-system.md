@@ -24,7 +24,9 @@ Stick calibration matches each individual radio's gimbals. If you load a backup 
 
 ## Live Status Indicators in the WebUI
 
-The WebUI header includes two quick diagnostic badges when connected:
+The WebUI header and **System → Backup & DFU → Radio Info** show your live radio diagnostics when connected:
+
+- **`FW vX.X.X` / Radio Info** — Shows the LiteTX firmware version installed on your radio, the Web Configurator version, hardware target (`T8L`), and last boot cause.
 
 - **`Beep: <Reason>`** — Shows what caused the last beep (such as `System`, `Trim`, `Mix Midtone`, `Switch`, `Low Battery`, `RF Link`, or `Finder`). If your radio beeps unexpectedly, check here to see why immediately.
 - **`Boot:` / `⚠ Last reset:`** — Shows how the radio last started:

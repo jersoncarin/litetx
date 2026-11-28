@@ -3,12 +3,13 @@ import { LtxLiveStatus, LtxModelConfig, beepReasonLabel, isAbnormalReset, resetR
 interface RadioHeaderProps {
   status: LtxLiveStatus | null;
   modelCfg: LtxModelConfig | null;
+  fwVersion?: string;
   handleSaveFlash: () => void;
   handleDisconnect: (reason?: string) => Promise<void>;
 }
 
 /* Compact radio status header (always includes Disconnect) */
-export function RadioHeader({ status, modelCfg, handleSaveFlash, handleDisconnect }: RadioHeaderProps) {
+export function RadioHeader({ status, modelCfg, fwVersion, handleSaveFlash, handleDisconnect }: RadioHeaderProps) {
   const beepLabel = status ? beepReasonLabel(status.lastBeepReason) : '';
   const beepingNow = !!status && status.buzzerFreqHz > 0;
   const resetCode = status?.resetReason ?? 0;
@@ -19,6 +20,11 @@ export function RadioHeader({ status, modelCfg, handleSaveFlash, handleDisconnec
         <div className="etx-model-title">{status.activeModelName}</div>
         <div className="etx-badges">
           <span className="etx-pill">Mode {modelCfg.stickMode}</span>
+          {fwVersion && (
+            <span className="etx-pill" title="LiteTX firmware version running on the radio">
+              FW {fwVersion}
+            </span>
+          )}
           <span className={`etx-pill ${status.intRfActive ? 'on' : 'off'}`}>
             RF {status.intRfActive ? 'ON' : 'OFF'}
           </span>

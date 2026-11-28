@@ -40,6 +40,8 @@ export function App() {
     elrsLua,
     telemetry,
     setTelemetry,
+    fwVersion,
+    boardTarget,
     cmdModalField,
     setCmdModalField,
     calSaving,
@@ -108,6 +110,7 @@ export function App() {
             <RadioHeader
               status={status}
               modelCfg={modelCfg}
+              fwVersion={fwVersion}
               handleSaveFlash={handleSaveFlash}
               handleDisconnect={handleDisconnect}
             />
@@ -238,6 +241,8 @@ export function App() {
                     section={activePage}
                     status={status}
                     globalCfg={globalCfg}
+                    fwVersion={fwVersion}
+                    boardTarget={boardTarget}
                     stickMode={modelCfg?.stickMode ?? 2}
                     calSaving={calSaving}
                     mspLog={mspLog}

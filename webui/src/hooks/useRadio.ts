@@ -7,6 +7,7 @@ import {
   MSP2_LTX_ELRS_LUA_READ,
   MSP2_LTX_TELEMETRY,
   MSP_FC_VERSION,
+  MSP_BOARD_INFO,
   LtxLiveStatus,
   LtxGlobalConfig,
   LtxModelConfig,
@@ -59,6 +60,8 @@ export function useRadio() {
   const [modelNames, setModelNames] = useState<string[]>([]);
   const [elrsLua, setElrsLua] = useState<LtxElrsLuaState | null>(null);
   const [telemetry, setTelemetry] = useState<LtxTelemetry | null>(null);
+  const [fwVersion, setFwVersion] = useState<string>('');
+  const [boardTarget, setBoardTarget] = useState<string>('');
   const [cmdModalField, setCmdModalField] = useState<LtxElrsField | null>(null);
   const [calSaving, setCalSaving] = useState(false);
 
@@ -122,15 +125,23 @@ export function useRadio() {
         setStatus(nextStatus);
       }
 
+      const verRes = await sendMspV2(MSP_FC_VERSION, new Uint8Array(0), false, 'MSP_FC_VERSION');
+      const detectedFw =
+        verRes && verRes.ok && verRes.payload.length >= 3
+          ? `v${verRes.payload[0]}.${verRes.payload[1]}.${verRes.payload[2]}`
+          : '';
+      if (detectedFw) setFwVersion(detectedFw);
+
+      const brdRes = await sendMspV2(MSP_BOARD_INFO, new Uint8Array(0), false, 'MSP_BOARD_INFO');
+      if (brdRes && brdRes.ok && brdRes.payload.length >= 4) {
+        const id = new TextDecoder().decode(brdRes.payload.subarray(0, 4)).trim();
+        if (id) setBoardTarget(id);
+      }
+
       const glRes = await sendMspV2(MSP2_LTX_GET_GLOBAL, new Uint8Array(0), true, 'MSP2_LTX_GET_GLOBAL');
       if (requireInitial && glRes && glRes.ok && glRes.payload.length !== LTX_GLOBAL_SIZE) {
         // Settings layout differs: the radio firmware and this configurator are different versions
-        let radioVersion = '';
-        const verRes = await sendMspV2(MSP_FC_VERSION, new Uint8Array(0), false, 'MSP_FC_VERSION');
-        if (verRes && verRes.ok && verRes.payload.length >= 3) {
-          radioVersion = `v${verRes.payload[0]}.${verRes.payload[1]}.${verRes.payload[2]}`;
-        }
-        throw new FirmwareMismatchError(glRes.payload.length < LTX_GLOBAL_SIZE, radioVersion);
+        throw new FirmwareMismatchError(glRes.payload.length < LTX_GLOBAL_SIZE, detectedFw);
       }
       if (glRes && glRes.ok && glRes.payload.length >= LTX_GLOBAL_SIZE) {
         nextGlobal = unpackGlobalConfig(glRes.payload);
@@ -145,12 +156,7 @@ export function useRadio() {
 
       const mdRes = await sendMspV2(MSP2_LTX_GET_MODEL, new Uint8Array([0xff]), true, 'MSP2_LTX_GET_MODEL');
       if (requireInitial && mdRes && mdRes.ok && mdRes.payload.length !== LTX_MODEL_SIZE) {
-        let radioVersion = '';
-        const verRes = await sendMspV2(MSP_FC_VERSION, new Uint8Array(0), false, 'MSP_FC_VERSION');
-        if (verRes && verRes.ok && verRes.payload.length >= 3) {
-          radioVersion = `v${verRes.payload[0]}.${verRes.payload[1]}.${verRes.payload[2]}`;
-        }
-        throw new FirmwareMismatchError(mdRes.payload.length < LTX_MODEL_SIZE, radioVersion);
+        throw new FirmwareMismatchError(mdRes.payload.length < LTX_MODEL_SIZE, detectedFw);
       }
       if (mdRes && mdRes.ok && mdRes.payload.length >= LTX_MODEL_SIZE) {
         nextModel = unpackModelConfig(mdRes.payload);
@@ -195,6 +201,8 @@ export function useRadio() {
       setModelNames([]);
       setElrsLua(null);
       setTelemetry(null);
+      setFwVersion('');
+      setBoardTarget('');
       setCmdModalField(null);
       setNotice('');
       if (typeof reason === 'string' && reason.length > 0) {
@@ -245,6 +253,8 @@ export function useRadio() {
       setModelNames([]);
       setElrsLua(null);
       setTelemetry(null);
+      setFwVersion('');
+      setBoardTarget('');
       setConnectError(friendlySerialError(err, stage));
     } finally {
       connectingRef.current = false;
@@ -376,6 +386,8 @@ export function useRadio() {
     elrsLua,
     telemetry,
     setTelemetry,
+    fwVersion,
+    boardTarget,
     cmdModalField,
     setCmdModalField,
     calSaving,

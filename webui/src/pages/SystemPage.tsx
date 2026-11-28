@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { MSP2_LTX_ENTER_DFU, LtxLiveStatus, LtxGlobalConfig } from '../msp/litetxEngine';
+import { MSP2_LTX_ENTER_DFU, LtxLiveStatus, LtxGlobalConfig, resetReasonLabel } from '../msp/litetxEngine';
+import { APP_VERSION } from '../lib/constants';
 import { clamp } from '../lib/util';
 import { downloadRadioBackupBin, parseRadioBackupBin, readRadioBackupBin, writeRadioBackupBin } from '../lib/backup';
 import { NumberInput } from '../components/NumberInput';
@@ -12,6 +13,8 @@ interface SystemPageProps {
   section: 'sound' | 'calibration' | 'alarms' | 'tools' | 'log';
   status: LtxLiveStatus;
   globalCfg: LtxGlobalConfig;
+  fwVersion: string;
+  boardTarget: string;
   stickMode: number; // active model's stick mode, names the calibration axes
   calSaving: boolean;
   mspLog: string[];
@@ -29,6 +32,8 @@ export function SystemPage({
   section,
   status,
   globalCfg,
+  fwVersion,
+  boardTarget,
   stickMode,
   calSaving,
   mspLog,
@@ -207,6 +212,32 @@ export function SystemPage({
   const canBackup = !backupBusy && status.powerState === 2;
   return (
     <div className="section-narrow">
+      <div className="panel-box" style={{ marginBottom: 18 }}>
+        <div className="comm-title" style={{ marginBottom: 12 }}>
+          Radio Info
+        </div>
+
+        <div className="setting-item">
+          <span className="setting-label">Firmware Version</span>
+          <span className="elrs-ver-badge">{fwVersion ? `LiteTX ${fwVersion}` : 'Unknown'}</span>
+        </div>
+
+        <div className="setting-item">
+          <span className="setting-label">Web Configurator</span>
+          <span className="elrs-ver-badge">v{APP_VERSION}</span>
+        </div>
+
+        <div className="setting-item">
+          <span className="setting-label">Hardware Target</span>
+          <span style={{ fontWeight: 700, color: '#1e3a8a' }}>{boardTarget || 'T8L'}</span>
+        </div>
+
+        <div className="setting-item" style={{ marginBottom: 0 }}>
+          <span className="setting-label">Last Boot</span>
+          <span style={{ fontWeight: 600, color: '#475569' }}>{resetReasonLabel(status.resetReason)}</span>
+        </div>
+      </div>
+
       <div className="panel-box" style={{ marginBottom: 18 }}>
         <div className="comm-title" style={{ marginBottom: 12 }}>
           Settings Backup &amp; Restore
