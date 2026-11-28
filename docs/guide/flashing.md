@@ -11,7 +11,7 @@ You can always update LiteTX later or switch back to the official RadioMaster fi
 - A **RadioMaster T8L**
 - A **USB-C data cable** (not a charge-only cable)
 - **Google Chrome** or **Microsoft Edge** on a computer
-- The LiteTX firmware file (`litetx_t8l.bin`)
+- The LiteTX firmware file (`litetx_t8l.bin`) from [GitHub Releases](https://github.com/jersoncarin/litetx/releases)
 
 ::: warning Back Up Your Settings First
 Updating firmware over USB clears saved settings on the radio. If you are already running LiteTX, connect to the WebUI and go to **System → Backup & DFU → Export .bin** first so you can restore your models and stick calibration afterward.

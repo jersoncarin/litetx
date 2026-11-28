@@ -36,6 +36,7 @@ export default defineConfig({
         ],
       },
     ],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/jersoncarin/litetx' }],
     footer: {
       message:
         'Released under GPL-2.0. Independent open-source project, not affiliated with or endorsed by RadioMaster.',
