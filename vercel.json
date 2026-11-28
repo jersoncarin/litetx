@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm --prefix docs install && npm --prefix webui install",
+  "buildCommand": "npm --prefix docs run build && VITE_BASE=/configurator/ npm --prefix webui run build && rm -rf .vercel-out && mkdir -p .vercel-out/configurator && cp -r docs/.vitepress/dist/. .vercel-out/ && cp -r webui/dist/. .vercel-out/configurator/",
+  "outputDirectory": ".vercel-out",
+  "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/configurator",
+      "destination": "/configurator/",
+      "permanent": true
+    }
+  ]
+}

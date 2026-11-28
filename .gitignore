@@ -1,0 +1,17 @@
+build/
+factory/
+tools/xpack-arm-none-eabi-gcc-*/
+webui/node_modules/
+webui/dist/
+webui/*.tsbuildinfo
+docs/node_modules/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+.vercel/
+.vercel-out/
+.claude/
+.vscode/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

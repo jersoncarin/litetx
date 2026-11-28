@@ -1,0 +1,44 @@
+#  Run: npm run format  (or: mingw32-make format)
+BasedOnStyle: LLVM
+Language: Cpp
+IndentWidth: 4
+ContinuationIndentWidth: 4
+UseTab: Never
+ColumnLimit: 120
+
+# braces: own line for functions, same line for if / for / while / switch / struct / enum
+BreakBeforeBraces: Linux
+IndentCaseLabels: false
+
+# keep short one-liners the code already uses
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Empty
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: None
+AllowShortEnumsOnASingleLine: false
+
+# column alignment only where it reads as a table: #defines, case lines, trailing comments
+AlignConsecutiveMacros: AcrossComments
+AlignConsecutiveAssignments: None
+AlignConsecutiveShortCaseStatements:
+  Enabled: true
+  AcrossEmptyLines: false
+  AcrossComments: true
+  AlignCaseColons: false
+AlignTrailingComments:
+  Kind: Always
+  OverEmptyLines: 0
+AlignAfterOpenBracket: Align
+AlignEscapedNewlines: Left
+
+PointerAlignment: Right
+SpaceAfterCStyleCast: false
+Cpp11BracedListStyle: false
+SortIncludes: Never
+IncludeBlocks: Preserve
+MaxEmptyLinesToKeep: 1
+KeepEmptyLines:
+  AtStartOfFile: false
+  AtStartOfBlock: false
+InsertNewlineAtEOF: true

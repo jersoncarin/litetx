@@ -1,0 +1,21 @@
+/* One id per screen (a side-menu entry); lib/nav.ts groups them under the top menu */
+export type PageId =
+  | 'channels'
+  | 'models'
+  | 'inputs'
+  | 'mixer'
+  | 'wingmix'
+  | 'outputs'
+  | 'curves'
+  | 'switches'
+  | 'logical'
+  | 'specialfn'
+  | 'warnings'
+  | 'buttons'
+  | 'elrs'
+  | 'finder'
+  | 'sound'
+  | 'calibration'
+  | 'alarms'
+  | 'tools'
+  | 'log';

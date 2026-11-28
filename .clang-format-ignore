@@ -1,0 +1,6 @@
+# Not LiteTX code: never reformat (clang-format 18+ reads this file)
+factory/**
+tools/**
+build/**
+node_modules/**
+webui/**
