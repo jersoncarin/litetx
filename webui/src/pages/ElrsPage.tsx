@@ -125,23 +125,34 @@ export function ElrsPage({
             </div>
           )}
 
-          {field.dataType === 0x09 && (
-            /* CRSF TEXT_SELECTION (0x09) — options dynamically pulled from 0x2B frame */
-            <>
-              <select
-                value={field.value}
-                onChange={(e) => {
-                  writeElrsParam(field, +e.target.value);
-                }}
-              >
-                {field.options.map((opt, idx) => (
-                  <option key={idx} value={idx}>
-                    {opt} {field.unit}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
+          {field.dataType === 0x09 &&
+            /* CRSF TEXT_SELECTION (0x09): options start at minVal when the list is trimmed to min..max */
+            (() => {
+              const offset =
+                field.minVal > 0 &&
+                field.maxVal >= field.minVal &&
+                field.options.length === field.maxVal - field.minVal + 1
+                  ? field.minVal
+                  : 0;
+              return (
+                <select
+                  value={field.value}
+                  onChange={(e) => {
+                    writeElrsParam(field, +e.target.value);
+                  }}
+                >
+                  {field.options.map((opt, idx) => {
+                    const wireVal = offset + idx;
+                    if (!opt && (wireVal < field.minVal || wireVal > field.maxVal)) return null;
+                    return (
+                      <option key={wireVal} value={wireVal}>
+                        {opt} {field.unit}
+                      </option>
+                    );
+                  })}
+                </select>
+              );
+            })()}
 
           {field.dataType === 0x0d && (
             /* CRSF COMMAND (0x0D) — opens the command dialog */
