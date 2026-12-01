@@ -42,7 +42,8 @@ The T8L has **4 main bar LEDs** and **2 trim LEDs** (left / right stick):
 
 | Radio State | 4 Bar LEDs | Trim LEDs |
 |---|---|---|
-| Off + plugged into USB (charging) | Animated charging sweep (solid LEDs for current charge, remaining LEDs fill up) | Off |
+| Off + plugged into USB (charging) | Animated charging sweep | Off |
+| Off + plugged into USB (full) | All 4 solid | Off |
 | Turning on / off | Countdown `1→4` / `4→0` | Off |
 | Startup warning active | All 4 blink (with 1 beep/sec) | Trim state |
 | Calibrating | All 6 LEDs blink | Blink |

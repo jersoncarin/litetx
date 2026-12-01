@@ -77,6 +77,7 @@
 #define LTX_LOWBAT_HYST_MV       100U
 #define LTX_STARTUP_WARN_BEEP_MS 1000U /* startup warning: one beep per second until clear */
 #define LTX_CHG_ANIM_STEP_MS     400U  /* charging sweep: one LED step */
+#define LTX_CHG_FULL_HOLD_MS     300U  /* off-mode delay before showing full-charge LEDs on USB */
 /* ELRS Finder (rf/finder.c) */
 #define LTX_FINDER_SAMPLE_MS     100U  /* signal smoothing step */
 #define LTX_FINDER_PERIOD_MAX_MS 1200U /* beep interval at strength 0 (far / no link) */

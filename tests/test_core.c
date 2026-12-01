@@ -1504,10 +1504,34 @@ static void t_chg_leds(void)
 
     ltx_virt_set_charger_plugged(false);
     step(50);
-    int after_lit = 0;
+    CHECK(!C->charging && C->leds[0] && C->leds[1] && C->leds[2] && C->leds[3] && !C->leds[4] && !C->leds[5],
+          "charge-done while OFF on USB should hold 4 bar LEDs only (%u%u%u%u %u%u)", C->leds[0], C->leds[1],
+          C->leds[2], C->leds[3], C->leds[4], C->leds[5]);
+
+    /* Already full at boot on USB (no CHG_DET pulse, Power released) holds 4 bar LEDs after hold delay */
+    world(true);
+    ltx_virt_set_charger_plugged(false);
+    step(LTX_CHG_FULL_HOLD_MS + 20U);
+    CHECK(C->power_state == LTX_PWR_OFF && !C->charging && C->leds[0] && C->leds[1] && C->leds[2] && C->leds[3] &&
+              !C->leds[4] && !C->leds[5],
+          "already-full on USB should hold 4 bar LEDs only (%u%u%u%u %u%u)", C->leds[0], C->leds[1], C->leds[2],
+          C->leds[3], C->leds[4], C->leds[5]);
+
+    /* Normal power-off keeps all LEDs off while Power is held and right after release */
+    power_on(true);
+    ltx_virt_set_power_button(true);
+    step(1600);
+    int shut_lit = 0;
     for (int i = 0; i < 6; i++)
-        if (C->leds[i] != 0) after_lit++;
-    CHECK(!C->charging && after_lit == 0, "LEDs remained lit after unplugging charger (%d)", after_lit);
+        if (C->leds[i] != 0) shut_lit++;
+    CHECK(C->power_state == LTX_PWR_OFF && shut_lit == 0, "LEDs lit while holding Power after shutdown (%d)", shut_lit);
+    ltx_virt_set_power_button(false);
+    step(50);
+    shut_lit = 0;
+    for (int i = 0; i < 6; i++)
+        if (C->leds[i] != 0) shut_lit++;
+    CHECK(C->power_state == LTX_PWR_OFF && shut_lit == 0, "LEDs flashed immediately after Power release (%d)",
+          shut_lit);
     ltx_virt_set_battery_percent(80);
 }
 

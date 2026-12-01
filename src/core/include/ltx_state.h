@@ -124,6 +124,8 @@ typedef struct {
     uint32_t power_hold_start_ms;
     uint8_t power_led_countdown;
     uint32_t chg_anim_start_ms; /* charging sweep on the LED bar while off */
+    uint32_t off_idle_start_ms; /* time spent off with Power released (USB full-charge detect) */
+    bool chg_seen;              /* active charging was observed while off */
     bool pwr_btn_released_since_boot;
     bool m_btn_released_since_boot;
     bool pwr_btn_wait_release; /* Power must be released after shutdown before re-booting */

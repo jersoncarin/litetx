@@ -30,6 +30,8 @@ void ltx_core_boot(ltx_core_t *core, const ltx_hal_t *hal, bool call_hal_init, u
 
     core->power_state = LTX_PWR_OFF;
     core->usb_mode = LTX_USB_MODE_OFF;
+    core->chg_anim_start_ms = hal->millis();
+    core->off_idle_start_ms = hal->millis();
     hal->gpio_write(LTX_PIN_PWR_HOLD, false);
     ltx_int_rf_power(core, false);
     ltx_update_leds(core);

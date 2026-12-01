@@ -16,6 +16,8 @@ void ltx_power_off(ltx_core_t *core)
     core->power_state = LTX_PWR_OFF;
     core->usb_mode = LTX_USB_MODE_OFF;
     core->power_led_countdown = 0;
+    core->chg_seen = false;
+    core->off_idle_start_ms = core->hal->millis();
     core->int_rf_active = false;
     core->sf_rf_override = false;
     core->rf_restore_pending = false;
@@ -76,6 +78,8 @@ static void turning_on(ltx_core_t *core, uint32_t now_ms, uint16_t hold_ms)
         core->power_state = LTX_PWR_OFF;
         core->power_led_countdown = 0;
         core->usb_mode = LTX_USB_MODE_OFF;
+        core->chg_seen = false;
+        core->off_idle_start_ms = now_ms;
         ltx_int_rf_power(core, false);
         core->hal->gpio_write(LTX_PIN_PWR_HOLD, false);
         return;

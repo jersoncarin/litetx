@@ -111,34 +111,49 @@ static void charging_sweep(ltx_core_t *core)
 /* The power-on (+) / power-off (-) countdown overrides every bar mode */
 void ltx_update_leds(ltx_core_t *core)
 {
+    uint32_t now_ms = core->hal->millis();
     if (core->power_state == LTX_PWR_OFF) {
         if (core->charging) {
+            core->chg_seen = true;
             charging_sweep(core);
             core->leds[4] = 0;
             core->leds[5] = 0;
         } else {
-            for (int i = 0; i < 6; i++) core->leds[i] = 0;
+            core->chg_anim_start_ms = now_ms; /* plugging in starts the sweep at once */
+            if (core->btn_pwr_down || core->pwr_btn_wait_release) {
+                core->chg_seen = false;
+                core->off_idle_start_ms = now_ms;
+                for (int i = 0; i < 6; i++) core->leds[i] = 0;
+            } else if (core->chg_seen || (uint32_t)(now_ms - core->off_idle_start_ms) >= LTX_CHG_FULL_HOLD_MS) {
+                /* Still powered off on USB after charging ends or when already full: hold 4 bar LEDs. */
+                bar(core, 4);
+                core->leds[4] = 0;
+                core->leds[5] = 0;
+            } else {
+                for (int i = 0; i < 6; i++) core->leds[i] = 0;
+            }
         }
-        if (!core->charging) {
-            core->chg_anim_start_ms = core->hal->millis(); /* plugging in starts the sweep at once */
-        }
-    } else if (core->power_state == LTX_PWR_TURNING_ON || core->power_state == LTX_PWR_TURNING_OFF) {
-        bar(core, core->power_led_countdown);
-        core->leds[4] = 0;
-        core->leds[5] = 0;
-    } else if (core->power_state == LTX_PWR_CALIBRATING) {
-        uint8_t blink = (uint8_t)((core->hal->millis() / 200U) & 1U);
-        for (int i = 0; i < 6; i++) core->leds[i] = blink;
-    } else if (core->power_state == LTX_PWR_PASSTHROUGH) {
-        led_bar_mode(core);
-        core->leds[4] = 0;
-        core->leds[5] = 0;
-    } else if (core->startup_warn_pending) {
-        bar(core, ((core->hal->millis() / 250U) & 1U) ? 4 : 0);
-    } else if (core->finder_active) {
-        bar(core, ltx_finder_leds(core, core->hal->millis())); /* flash with each finder beep */
     } else {
-        led_bar_mode(core);
+        core->chg_seen = false;
+        core->off_idle_start_ms = now_ms;
+        if (core->power_state == LTX_PWR_TURNING_ON || core->power_state == LTX_PWR_TURNING_OFF) {
+            bar(core, core->power_led_countdown);
+            core->leds[4] = 0;
+            core->leds[5] = 0;
+        } else if (core->power_state == LTX_PWR_CALIBRATING) {
+            uint8_t blink = (uint8_t)((now_ms / 200U) & 1U);
+            for (int i = 0; i < 6; i++) core->leds[i] = blink;
+        } else if (core->power_state == LTX_PWR_PASSTHROUGH) {
+            led_bar_mode(core);
+            core->leds[4] = 0;
+            core->leds[5] = 0;
+        } else if (core->startup_warn_pending) {
+            bar(core, ((now_ms / 250U) & 1U) ? 4 : 0);
+        } else if (core->finder_active) {
+            bar(core, ltx_finder_leds(core, now_ms)); /* flash with each finder beep */
+        } else {
+            led_bar_mode(core);
+        }
     }
 
     static const ltx_pin_t k_led_pins[6] = { LTX_PIN_LED0, LTX_PIN_LED1,       LTX_PIN_LED2,
