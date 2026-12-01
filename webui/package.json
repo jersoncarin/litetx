@@ -1,7 +1,7 @@
 {
   "name": "litetx-webui",
   "private": true,
-  "version": "1.0.4",
+  "version": "1.0.5",
   "license": "GPL-2.0-only",
   "description": "LiteTX Web Configurator",
   "author": "Jerson Carin",
