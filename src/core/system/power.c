@@ -19,6 +19,7 @@ void ltx_power_off(ltx_core_t *core)
     core->chg_seen = false;
     core->off_idle_start_ms = core->hal->millis();
     core->int_rf_active = false;
+    core->rf_force_on = false;
     core->sf_rf_override = false;
     core->rf_restore_pending = false;
     core->pwr_btn_wait_release = true;
@@ -32,6 +33,7 @@ void ltx_power_off(ltx_core_t *core)
     core->finder_sf = false;
     core->finder_active = false;
     core->elrs_pending_cmd = 0;
+    core->elrs_ready_beeped = false;
     core->elrs_lua.scan_state = LTX_ELRS_SCAN_IDLE;
     ltx_cal_reset_capture(core);
     ltx_reset_link(core);

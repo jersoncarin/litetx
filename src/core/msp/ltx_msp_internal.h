@@ -38,7 +38,7 @@ typedef struct {
     int8_t uplink_snr;
     uint16_t tx_power_mw;
     uint8_t int_rf_active;
-    uint8_t rf_reserved; /* was ext_rf_active, always 0 */
+    uint8_t rf_force_on; /* RAM-only recovery override (resets on power-off) */
     uint8_t leds[6];
     uint8_t sw_state[LTX_NUM_SWITCHES];
     uint8_t btn_m_down;

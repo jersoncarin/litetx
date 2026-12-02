@@ -115,6 +115,7 @@ static void build_status(const ltx_core_t *core, ltx_msp_status_payload_t *st)
     st->uplink_snr = core->telem.uplink_snr;
     st->tx_power_mw = core->telem.tx_power_mw;
     st->int_rf_active = core->int_rf_active ? 1 : 0;
+    st->rf_force_on = core->rf_force_on ? 1 : 0;
     memcpy(st->leds, core->leds, 6);
     memcpy(st->sw_state, core->sw_state, LTX_NUM_SWITCHES);
     st->btn_m_down = core->btn_m_down ? 1 : 0;
@@ -403,6 +404,21 @@ bool ltx_msp_cmd_system(ltx_msp_req_t *r, uint16_t cmd)
         r->rlen = 1;
         break;
 
+    case MSP2_LTX_FORCE_RF:
+        if (r->len < 1 || !ltx_rf_state(core->power_state)) {
+            r->ok = false;
+            break;
+        }
+        core->rf_force_on = (r->payload[0] != 0U);
+        if (core->rf_force_on) {
+            if (!core->int_rf_active) ltx_set_rf(core, true);
+        } else {
+            ltx_apply_rf(core);
+        }
+        resp[0] = core->rf_force_on ? 1 : 0;
+        r->rlen = 1;
+        break;
+
     default: return false;
     }
     return true;
@@ -443,7 +459,9 @@ bool ltx_msp_cmd_elrs(ltx_msp_req_t *r, uint16_t cmd)
 
     case MSP2_LTX_ELRS_LUA_WRITE:
         if (r->len >= 3 && core->int_rf_active) {
-            ltx_elrs_write_param(core, r->payload[0], r->payload[1], r->payload[2]);
+            uint16_t raw_len = (uint16_t)(r->len - 2U);
+            uint8_t dlen = (raw_len > LTX_ELRS_WRITE_MAX_LEN) ? (uint8_t)LTX_ELRS_WRITE_MAX_LEN : (uint8_t)raw_len;
+            ltx_elrs_write_raw(core, r->payload[0], r->payload[1], &r->payload[2], dlen);
             resp[0] = 1;
             r->rlen = 1;
         } else {

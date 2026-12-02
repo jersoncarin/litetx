@@ -25,8 +25,8 @@ export function RadioHeader({ status, modelCfg, fwVersion, handleSaveFlash, hand
               FW {fwVersion}
             </span>
           )}
-          <span className={`etx-pill ${status.intRfActive ? 'on' : 'off'}`}>
-            RF {status.intRfActive ? 'ON' : 'OFF'}
+          <span className={`etx-pill ${status.rfForceOn ? 'warn' : status.intRfActive ? 'on' : 'off'}`}>
+            RF {status.rfForceOn ? 'FORCED ON' : status.intRfActive ? 'ON' : 'OFF'}
           </span>
           {resetCode > 0 && (
             <span className={`etx-pill ${resetBad ? 'off' : ''}`} title="Hardware cause of the last MCU boot/reset">

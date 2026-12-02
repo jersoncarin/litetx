@@ -18,6 +18,70 @@ static void elrs_send_to_active_rf(ltx_core_t *core, const uint8_t *frame, uint1
     if (core->int_rf_active) core->hal->int_rf_send(frame, len);
 }
 
+static int elrs_find_field(const ltx_core_t *core, uint8_t fid)
+{
+    if (fid == 0U) return -1;
+    for (int i = 0; i < LTX_ELRS_MAX_FIELDS; i++) {
+        if (core->elrs_lua.fields[i].field_id == fid) return i;
+    }
+    return -1;
+}
+
+static int elrs_alloc_field(const ltx_core_t *core, uint8_t fid)
+{
+    int slot = elrs_find_field(core, fid);
+    if (slot >= 0) return slot;
+    for (int i = 0; i < LTX_ELRS_MAX_FIELDS; i++) {
+        if (core->elrs_lua.fields[i].field_id == 0U) return i;
+    }
+    return -1;
+}
+
+static uint16_t elrs_be_u16(const uint8_t *b)
+{
+    return (uint16_t)(((uint16_t)b[0] << 8) | b[1]);
+}
+
+/* Appends a signed 32-bit integer in decimal; returns new offset */
+static uint16_t elrs_append_i32(char *dst, uint16_t cap, uint16_t pos, int32_t v)
+{
+    if (pos + 1U >= cap) return pos;
+    uint32_t u;
+    if (v < 0) {
+        dst[pos++] = '-';
+        u = (uint32_t)(-(v + 1)) + 1U;
+    } else {
+        u = (uint32_t)v;
+    }
+    char rev[12];
+    uint8_t n = 0;
+    do {
+        rev[n++] = (char)('0' + (u % 10U));
+        u /= 10U;
+    } while (u > 0U && n < sizeof(rev));
+    while (n > 0U && pos + 1U < cap) {
+        dst[pos++] = rev[--n];
+    }
+    dst[pos] = '\0';
+    return pos;
+}
+
+/* CRSF 0x32 COMMAND -> 0x10 SUBCMD_RX -> 0x01 COMMAND_SUBCMD_RX_BIND (ELRS 4.x standard bind) */
+static void elrs_send_bind_cmd(ltx_core_t *core)
+{
+    uint8_t f[9];
+    f[0] = 0xEE;
+    f[1] = 7;
+    f[2] = 0x32;
+    f[3] = 0xEE;
+    f[4] = 0xEA;
+    f[5] = 0x10;
+    f[6] = 0x01;
+    f[7] = ltx_crc8_ba(&f[2], 5);
+    f[8] = ltx_crc8_d5(&f[2], 6);
+    elrs_send_to_active_rf(core, f, 9);
+}
+
 /* CRSF 0x32 COMMAND -> 0x10 SUBCMD_RX -> 0x05 COMMAND_MODEL_SELECT_ID (inner crc8_ba + outer crc8_d5) */
 void ltx_elrs_send_model_id(ltx_core_t *core)
 {
@@ -84,7 +148,10 @@ void ltx_elrs_start_discovery(ltx_core_t *core, uint8_t target_addr)
     core->elrs_lua.target_addr = target_addr;
     core->elrs_retries = 0;
     core->elrs_field_count = 0;
+    core->elrs_visible_count = 0;
     core->elrs_next_field = 0;
+    core->elrs_in_place = false;
+    core->elrs_reload_seen_mask = 0;
     core->elrs_rd_active = false;
     core->elrs_rd_len = 0;
     core->elrs_pending_write_field = 0;
@@ -116,6 +183,8 @@ static void elrs_reload_in_place(ltx_core_t *core)
     }
     core->elrs_retries = 0;
     core->elrs_next_field = 1;
+    core->elrs_in_place = true;
+    core->elrs_reload_seen_mask = 0;
     core->elrs_lua.scan_state = LTX_ELRS_SCAN_READ;
     ltx_elrs_send_param_read(core, 1, 0);
 }
@@ -129,28 +198,31 @@ void ltx_elrs_reload_tx_slot(ltx_core_t *core)
 
 static bool elrs_field_is_cmd(const ltx_core_t *core, uint8_t field_id)
 {
-    return field_id >= 1U && field_id <= LTX_ELRS_MAX_FIELDS &&
-           core->elrs_lua.fields[field_id - 1U].data_type == CRSF_PARAM_COMMAND;
+    int slot = elrs_find_field(core, field_id);
+    return slot >= 0 && core->elrs_lua.fields[slot].data_type == CRSF_PARAM_COMMAND;
 }
 
-void ltx_elrs_write_param(ltx_core_t *core, uint8_t target_addr, uint8_t field_id, uint8_t value)
+void ltx_elrs_write_raw(ltx_core_t *core, uint8_t target_addr, uint8_t field_id, const uint8_t *data, uint8_t len)
 {
+    if (data == NULL || len == 0U) return;
+    if (len > LTX_ELRS_WRITE_MAX_LEN) len = LTX_ELRS_WRITE_MAX_LEN;
     if (target_addr == 0) target_addr = core->elrs_lua.target_addr ? core->elrs_lua.target_addr : 0xEE;
-    uint8_t f[8];
+    uint8_t f[7U + LTX_ELRS_WRITE_MAX_LEN];
     f[0] = 0xEE;
-    f[1] = 6;
+    f[1] = (uint8_t)(5U + len);
     f[2] = 0x2D; /* PARAMETER_WRITE */
     f[3] = target_addr;
     f[4] = 0xEA;
     f[5] = field_id;
-    f[6] = value;
-    f[7] = ltx_crc8_d5(&f[2], 5);
-    elrs_send_to_active_rf(core, f, 8);
+    memcpy(&f[6], data, len);
+    f[6U + len] = ltx_crc8_d5(&f[2], (uint32_t)(4U + len));
+    elrs_send_to_active_rf(core, f, (uint16_t)(7U + len));
     if (target_addr == core->elrs_lua.target_addr) {
         core->elrs_pending_write_field = field_id;
-        /* Update non-command value immediately to avoid UI bounce before the 0x2C readback lands */
-        if (field_id >= 1U && field_id <= LTX_ELRS_MAX_FIELDS && !elrs_field_is_cmd(core, field_id)) {
-            core->elrs_lua.fields[field_id - 1U].value = value;
+        /* Update 1-byte non-command value immediately to avoid UI bounce before readback */
+        int slot = elrs_find_field(core, field_id);
+        if (len == 1U && slot >= 0 && core->elrs_lua.fields[slot].data_type != CRSF_PARAM_COMMAND) {
+            core->elrs_lua.fields[slot].value = data[0];
         }
     } else {
         core->elrs_pending_write_field = 0;
@@ -160,10 +232,48 @@ void ltx_elrs_write_param(ltx_core_t *core, uint8_t target_addr, uint8_t field_i
     ltx_beep_normal(core, LTX_BEEP_MS);
 }
 
+void ltx_elrs_write_param(ltx_core_t *core, uint8_t target_addr, uint8_t field_id, uint8_t value)
+{
+    ltx_elrs_write_raw(core, target_addr, field_id, &value, 1U);
+}
+
+static void elrs_compact_reloaded(ltx_core_t *core)
+{
+    uint8_t dst = 0;
+    for (uint8_t i = 0; i < LTX_ELRS_MAX_FIELDS; i++) {
+        if (core->elrs_lua.fields[i].field_id != 0U && (core->elrs_reload_seen_mask & (1UL << i)) != 0UL) {
+            if (dst != i) core->elrs_lua.fields[dst] = core->elrs_lua.fields[i];
+            dst++;
+        }
+    }
+    for (uint8_t i = dst; i < LTX_ELRS_MAX_FIELDS; i++) {
+        memset(&core->elrs_lua.fields[i], 0, sizeof(core->elrs_lua.fields[i]));
+    }
+    core->elrs_visible_count = dst;
+}
+
 void ltx_elrs_scan_finish(ltx_core_t *core, uint8_t state)
 {
+    if (state == LTX_ELRS_SCAN_READY) {
+        if (core->elrs_in_place) elrs_compact_reloaded(core);
+        core->elrs_lua.total_fields = core->elrs_visible_count;
+        core->elrs_lua.loaded_fields = core->elrs_visible_count;
+    }
+    core->elrs_in_place = false;
     core->elrs_lua.scan_state = state;
     core->elrs_rd_active = false;
+    if (state == LTX_ELRS_SCAN_READY && core->int_rf_active && ltx_rf_state(core->power_state) &&
+        core->elrs_lua.target_addr == 0xEE && !core->elrs_ready_beeped) {
+        core->elrs_ready_beeped = true;
+        ltx_beep_set_reason(core, LTX_BEEP_SRC_ELRS);
+        ltx_beep_sequence(core, core->store.global.buzzer.default_freq_hz, 2);
+        if (core->buzzer_active_freq != 0) {
+            uint32_t after = core->buzzer_stop_ms + LTX_BEEP_MS;
+            if ((int32_t)(after - core->beep_seq_next_ms) > 0) {
+                core->beep_seq_next_ms = after;
+            }
+        }
+    }
     ltx_elrs_try_pending(core, true);
 }
 
@@ -172,8 +282,8 @@ void ltx_elrs_field_done(ltx_core_t *core, uint8_t fid)
 {
     if (core->elrs_lua.scan_state != LTX_ELRS_SCAN_READ || fid != core->elrs_next_field) return;
     core->elrs_retries = 0;
-    uint8_t loaded = (fid > LTX_ELRS_MAX_FIELDS) ? (uint8_t)LTX_ELRS_MAX_FIELDS : fid;
-    if (loaded > core->elrs_lua.total_fields) loaded = core->elrs_lua.total_fields;
+    uint8_t loaded = core->elrs_visible_count;
+    if (loaded > core->elrs_lua.total_fields) core->elrs_lua.total_fields = loaded;
     if (loaded > core->elrs_lua.loaded_fields) core->elrs_lua.loaded_fields = loaded;
     if (fid >= core->elrs_field_count) {
         ltx_elrs_scan_finish(core, LTX_ELRS_SCAN_READY);
@@ -225,8 +335,8 @@ void ltx_elrs_discovery_tick(ltx_core_t *core, uint32_t now_ms)
         bool tx_failed = (core->elrs_lua.target_addr == 0xEE);
         bool tx_alive = core->elrs_rx_seen && (now_ms - core->int_rf_last_rx_ms) < LTX_ELRS_ALIVE_MS;
         ltx_elrs_scan_finish(core, LTX_ELRS_SCAN_FAILED);
-        /* Only auto-shutoff if the TX module is genuinely silent, never if CRSF frames are arriving */
-        if (tx_failed && !tx_alive) {
+        /* Only auto-shutoff if the TX module is genuinely silent and recovery force-on is off */
+        if (tx_failed && !tx_alive && !core->rf_force_on) {
             core->store.global.rf_off = 1U;
             core->sf_rf_override = false;
             ltx_set_rf(core, false);
@@ -247,13 +357,14 @@ void ltx_elrs_discovery_tick(ltx_core_t *core, uint32_t now_ms)
     }
 }
 
-/* PARAMETER_SETTINGS_ENTRY payload: [parent][type][name\0][type data] */
-static void parse_entry(ltx_elrs_field_t *ef, uint8_t fid, const uint8_t *d, uint16_t n)
+/* PARAMETER_SETTINGS_ENTRY payload: [parent][type][name\0][type data]. Returns false when hidden. */
+static bool parse_entry(ltx_elrs_field_t *ef, uint8_t fid, const uint8_t *d, uint16_t n)
 {
+    if ((d[1] & 0x80U) != 0U) return false; /* bit 7 = hidden */
     memset(ef, 0, sizeof(*ef));
     ef->field_id = fid;
     ef->parent_id = d[0];
-    ef->data_type = (uint8_t)(d[1] & 0x7FU); /* bit 7 = hidden */
+    ef->data_type = (uint8_t)(d[1] & 0x7FU);
     uint16_t off = 2;
     uint16_t len = ltx_bounded_strlen(&d[off], (uint16_t)(n - off));
     ltx_copy_str(ef->name, sizeof(ef->name), &d[off], len);
@@ -279,10 +390,33 @@ static void parse_entry(ltx_elrs_field_t *ef, uint8_t fid, const uint8_t *d, uin
                 ltx_copy_str(ef->unit, sizeof(ef->unit), &d[off], len);
             }
         }
-    } else if (ef->data_type == CRSF_PARAM_INFO) {
+    } else if (ef->data_type == CRSF_PARAM_UINT16 || ef->data_type == CRSF_PARAM_INT16) {
+        if ((uint32_t)off + 8U <= n) {
+            bool is_signed = (ef->data_type == CRSF_PARAM_INT16);
+            int32_t vals[4];
+            for (int k = 0; k < 4; k++) {
+                uint16_t raw = elrs_be_u16(&d[off + (uint16_t)(k * 2)]);
+                vals[k] = is_signed ? (int32_t)(int16_t)raw : (int32_t)raw;
+            }
+            uint16_t pos = 0;
+            for (int k = 0; k < 4; k++) {
+                if (k > 0 && pos + 1U < sizeof(ef->options)) ef->options[pos++] = ';';
+                pos = elrs_append_i32(ef->options, (uint16_t)sizeof(ef->options), pos, vals[k]);
+            }
+            off = (uint16_t)(off + 8U);
+            if (off < n) {
+                len = ltx_bounded_strlen(&d[off], (uint16_t)(n - off));
+                ltx_copy_str(ef->unit, sizeof(ef->unit), &d[off], len);
+            }
+        }
+    } else if (ef->data_type == CRSF_PARAM_INFO || ef->data_type == CRSF_PARAM_STRING) {
         if (off < n) {
             len = ltx_bounded_strlen(&d[off], (uint16_t)(n - off));
             ltx_copy_str(ef->options, sizeof(ef->options), &d[off], len);
+            off = (uint16_t)(off + len + 1U);
+            if (ef->data_type == CRSF_PARAM_STRING && off < n) {
+                ef->max_val = d[off];
+            }
         }
     } else if (ef->data_type == CRSF_PARAM_COMMAND) {
         if (off < n) {
@@ -294,16 +428,29 @@ static void parse_entry(ltx_elrs_field_t *ef, uint8_t fid, const uint8_t *d, uin
             }
         }
     }
+    return true;
 }
 
 static void process_entry(ltx_core_t *core, uint8_t orig_addr, uint8_t fid, const uint8_t *d, uint16_t n)
 {
     if (n < 3U || orig_addr != core->elrs_lua.target_addr) return;
     ltx_elrs_field_t ef;
-    parse_entry(&ef, fid, d, n);
+    if (!parse_entry(&ef, fid, d, n)) return;
 
-    if (fid >= 1U && fid <= LTX_ELRS_MAX_FIELDS) {
-        core->elrs_lua.fields[fid - 1U] = ef;
+    int slot = elrs_alloc_field(core, fid);
+    if (slot >= 0) {
+        core->elrs_lua.fields[slot] = ef;
+        if ((uint8_t)(slot + 1) > core->elrs_visible_count) {
+            core->elrs_visible_count = (uint8_t)(slot + 1);
+        }
+        if (core->elrs_in_place) {
+            core->elrs_reload_seen_mask |= (1UL << slot);
+        }
+        if (core->elrs_lua.scan_state == LTX_ELRS_SCAN_READY &&
+            core->elrs_visible_count > core->elrs_lua.total_fields) {
+            core->elrs_lua.total_fields = core->elrs_visible_count;
+            core->elrs_lua.loaded_fields = core->elrs_visible_count;
+        }
     }
 
     if (orig_addr == 0xEE && ef.data_type == CRSF_PARAM_COMMAND) {
@@ -369,11 +516,17 @@ void ltx_elrs_param_entry(ltx_core_t *core, const uint8_t *p, uint16_t plen)
     }
 }
 
-/* Field ids are found by name during discovery, never hardcoded. Writing 1 runs the command. */
+/* Field ids are found by name during discovery, never hardcoded. ELRS 4.x also supports 0x32 Bind. */
 static bool elrs_exec_cmd(ltx_core_t *core, uint8_t cmd)
 {
     uint8_t fid = cmd ? core->elrs_wifi_field_id : core->elrs_bind_field_id;
-    if (fid == 0) return false;
+    if (fid == 0) {
+        if (cmd == 0 && ((core->elrs_lua.sw_ver >> 16) & 0xFFU) >= 4U) {
+            elrs_send_bind_cmd(core);
+            return true;
+        }
+        return false;
+    }
     uint8_t f[8];
     f[0] = 0xEE;
     f[1] = 6;
@@ -394,9 +547,13 @@ void ltx_elrs_try_pending(ltx_core_t *core, bool final)
     if (elrs_exec_cmd(core, cmd)) {
         core->elrs_pending_cmd = 0;
     } else if (final) {
-        core->elrs_pending_cmd = 0; /* module has no such command */
-        ltx_beep_set_reason(core, LTX_BEEP_SRC_ELRS_ERROR);
-        ltx_beep_error(core);
+        core->elrs_pending_cmd = 0;
+        if (cmd == 0 && core->elrs_lua.scan_state == LTX_ELRS_SCAN_READY) {
+            elrs_send_bind_cmd(core); /* fallback for modules without a "Bind" Lua command field */
+        } else {
+            ltx_beep_set_reason(core, LTX_BEEP_SRC_ELRS_ERROR);
+            ltx_beep_error(core);
+        }
     }
 }
 

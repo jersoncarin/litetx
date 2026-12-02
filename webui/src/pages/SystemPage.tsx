@@ -1,5 +1,11 @@
 import { useRef, useState } from 'react';
-import { MSP2_LTX_ENTER_DFU, LtxLiveStatus, LtxGlobalConfig, resetReasonLabel } from '../msp/litetxEngine';
+import {
+  MSP2_LTX_ENTER_DFU,
+  MSP2_LTX_FORCE_RF,
+  LtxLiveStatus,
+  LtxGlobalConfig,
+  resetReasonLabel,
+} from '../msp/litetxEngine';
 import { APP_VERSION } from '../lib/constants';
 import { clamp } from '../lib/util';
 import { downloadRadioBackupBin, parseRadioBackupBin, readRadioBackupBin, writeRadioBackupBin } from '../lib/backup';
@@ -47,7 +53,36 @@ export function SystemPage({
   onEnterDfuFlasher,
 }: SystemPageProps) {
   const [backupBusy, setBackupBusy] = useState(false);
+  const [forceRfBusy, setForceRfBusy] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleForceRfToggle = async (on: boolean) => {
+    if (forceRfBusy) return;
+    setForceRfBusy(true);
+    try {
+      const res = await sendMspV2(
+        MSP2_LTX_FORCE_RF,
+        new Uint8Array([on ? 1 : 0]),
+        true,
+        on ? 'MSP2_LTX_FORCE_RF_ON' : 'MSP2_LTX_FORCE_RF_OFF',
+      );
+      if (!res || !res.ok) {
+        setNotice('Force RF Power request was rejected by radio.');
+        return;
+      }
+      await syncAllFromFirmware();
+      setNotice(
+        on
+          ? 'Emergency Force RF Power enabled (temporary—resets automatically on power-off or reboot).'
+          : 'Emergency Force RF Power disabled.',
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setNotice(`Force RF Power failed: ${msg}`);
+    } finally {
+      setForceRfBusy(false);
+    }
+  };
 
   const handleExportBackup = async () => {
     if (backupBusy) return;
@@ -278,7 +313,31 @@ export function SystemPage({
 
       <div className="panel-box">
         <div className="comm-title" style={{ marginBottom: 12 }}>
-          Passthrough &amp; DFU
+          Recovery, Passthrough &amp; DFU
+        </div>
+
+        <div className="setting-item">
+          <span className="setting-label">Force RF Power (Recovery)</span>
+          <label className="ltx-switch">
+            <input
+              type="checkbox"
+              role="switch"
+              disabled={forceRfBusy || status.powerState !== 2}
+              checked={status.rfForceOn}
+              onChange={(e) => {
+                handleForceRfToggle(e.target.checked);
+              }}
+            />
+            <span className="ltx-switch-track" />
+            <span className="ltx-switch-text">{status.rfForceOn ? 'ON' : 'OFF'}</span>
+          </label>
+        </div>
+
+        <div className="setting-note" style={{ marginBottom: 14 }}>
+          Emergency recovery override: keeps the internal ELRS module powered ON even when RF is OFF, and disables
+          silent-module auto-shutoff. Use this if an ELRS update reset serial pins or left the module unresponsive (so
+          you can wait 60 s for the module&apos;s WiFi hotspot to fix settings, or start ELRS Passthrough to reflash).
+          Temporary only—resets automatically when you power off or reboot.
         </div>
 
         <div className="setting-item">

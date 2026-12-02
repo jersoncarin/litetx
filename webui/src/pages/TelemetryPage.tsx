@@ -11,6 +11,7 @@ import {
   TELEM_SEEN_GPS,
   TELEM_SEEN_LINK,
   TELEM_SEEN_VARIO,
+  formatElrsRfMode,
   unpackTelemetry,
 } from '../msp/litetxEngine';
 import { clamp } from '../lib/util';
@@ -19,6 +20,7 @@ import { Radio } from '../hooks/useRadio';
 interface TelemetryPageProps {
   status: LtxLiveStatus;
   telemetry: LtxTelemetry | null;
+  elrsSwVer?: number;
   setTelemetry: Radio['setTelemetry'];
   sendMspV2: Radio['sendMspV2'];
 }
@@ -57,7 +59,7 @@ function barTone(pct: number): 'good' | 'warn' | 'bad' {
   return 'bad';
 }
 
-function buildSensors(t: LtxTelemetry): SensorRow[] {
+function buildSensors(t: LtxTelemetry, elrsSwVer?: number): SensorRow[] {
   const hasLink = (t.seenMask & TELEM_SEEN_LINK) !== 0;
   const hasBatt = (t.seenMask & TELEM_SEEN_BATT) !== 0;
   const hasGps = (t.seenMask & TELEM_SEEN_GPS) !== 0;
@@ -128,7 +130,7 @@ function buildSensors(t: LtxTelemetry): SensorRow[] {
       label: 'RF Mode',
       group: 'Link',
       seen: hasLink,
-      value: String(t.rfMode),
+      value: formatElrsRfMode(t.rfMode, elrsSwVer),
       unit: '',
     },
     {
@@ -331,14 +333,14 @@ function MiniHorizon({ pitchDeg, rollDeg, active }: { pitchDeg: number; rollDeg:
   );
 }
 
-export function TelemetryPage({ status, telemetry, setTelemetry, sendMspV2 }: TelemetryPageProps) {
+export function TelemetryPage({ status, telemetry, elrsSwVer, setTelemetry, sendMspV2 }: TelemetryPageProps) {
   const [clearing, setClearing] = useState(false);
   const [pulse, setPulse] = useState(false);
   const [copiedGps, setCopiedGps] = useState(false);
   const [stats, setStats] = useState<Record<string, MinMax>>({});
   const lastFramesRef = useRef<number>(0);
 
-  const sensors = telemetry ? buildSensors(telemetry) : [];
+  const sensors = telemetry ? buildSensors(telemetry, elrsSwVer) : [];
   const visibleSensors = sensors.filter((s) => s.seen);
   const discoveredCount = visibleSensors.length;
 
@@ -351,7 +353,7 @@ export function TelemetryPage({ status, telemetry, setTelemetry, sendMspV2 }: Te
         setPulse(false);
       }, 180);
 
-      const rows = buildSensors(telemetry);
+      const rows = buildSensors(telemetry, elrsSwVer);
       setStats((prev) => {
         let changed = false;
         const next = { ...prev };

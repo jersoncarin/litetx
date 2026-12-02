@@ -344,6 +344,9 @@ void ltx_crsf_device_info(ltx_core_t *core, const uint8_t *p, uint16_t plen)
                                 ((uint32_t)p[meta + 10] << 8) | p[meta + 11];
         uint8_t fcnt = p[meta + 12];
         core->elrs_field_count = fcnt;
+        core->elrs_visible_count = 0;
+        core->elrs_in_place = false;
+        core->elrs_reload_seen_mask = 0;
         core->elrs_lua.total_fields = (fcnt > LTX_ELRS_MAX_FIELDS) ? (uint8_t)LTX_ELRS_MAX_FIELDS : fcnt;
         core->elrs_lua.loaded_fields = 0;
         core->elrs_retries = 0;

@@ -700,18 +700,18 @@ static void t_h9(void)
     step(150);
     CHECK(VH->int_rf_frame_count == tx_before, "UART TX not held quiet during cold RF boot (%u frames)",
           (unsigned)(VH->int_rf_frame_count - tx_before));
-    step(3350);
+    step(9000);
     CHECK(VH->int_rf_frame_count > tx_before && C->store.global.rf_off == 0 && C->int_rf_active && C->elrs_retries == 0,
           "boot grace counted failures too early: tx %u rf_off %u active %d retries %u",
           (unsigned)(VH->int_rf_frame_count - tx_before), C->store.global.rf_off, C->int_rf_active, C->elrs_retries);
     step(5000);
     CHECK(C->store.global.rf_off == 1 && !C->int_rf_active && C->elrs_lua.scan_state == LTX_ELRS_SCAN_FAILED,
           "re-enabled silent TX did not auto-off after grace + retries");
-    /* A slow-booting ELRS module (3.2 s boot time) succeeds cleanly inside the boot grace window */
+    /* A slow-booting ELRS 4.x module (~8.2 s baud-cycle to 921600) succeeds cleanly inside the grace window */
     rf_mute = 0;
-    VH->sim_module_boot_ms = 3200;
+    VH->sim_module_boot_ms = 8200;
     ltx_button_action(C, LTX_BTN_ACT_TOGGLE_RF);
-    step(4500);
+    step(9500);
     CHECK(C->elrs_lua.scan_state == LTX_ELRS_SCAN_READY && C->telem.connected && C->int_rf_active,
           "slow-booting module failed: state %u conn %u active %d", C->elrs_lua.scan_state, C->telem.connected,
           C->int_rf_active);
@@ -1718,14 +1718,27 @@ static void t_beeps(void)
 {
     g_id = "BEEPS";
     world(true);
-    ltx_virt_set_elrs_link(false, 52, 0, 0); /* no receiver: only the power-on beep, no connect beep */
+    ltx_virt_set_elrs_link(false, 52, 0, 0); /* no receiver: no connect beep */
+    C->store.global.rf_off = 1;              /* RF off: only power-on beep, no ELRS ready beep */
     uint32_t s0 = VH->buzzer_tone_seq;
     ltx_virt_set_power_button(true);
     step(3100);
-    CHECK(VH->buzzer_tone_seq - s0 == 1 && C->last_beep_freq == 2700, "power-on beeps %u (freq %u)",
+    CHECK(VH->buzzer_tone_seq - s0 == 1 && C->last_beep_freq == 2700, "RF-off power-on beeps %u (freq %u)",
           (unsigned)(VH->buzzer_tone_seq - s0), C->last_beep_freq);
     ltx_virt_set_power_button(false);
     step(600);
+    /* Enabling RF plays 2 normal beeps once ELRS finishes discovery (after the 1 button beep); reload does not re-beep
+     */
+    ltx_button_action(C, LTX_BTN_ACT_TOGGLE_RF);
+    s0 = VH->buzzer_tone_seq;
+    step(1200);
+    CHECK(C->elrs_lua.scan_state == LTX_ELRS_SCAN_READY && VH->buzzer_tone_seq - s0 == 2,
+          "ELRS ready beeps %u (scan %u)", (unsigned)(VH->buzzer_tone_seq - s0), C->elrs_lua.scan_state);
+    s0 = VH->buzzer_tone_seq;
+    ltx_elrs_start_discovery(C, 0xEE);
+    step(600);
+    CHECK(C->elrs_lua.scan_state == LTX_ELRS_SCAN_READY && VH->buzzer_tone_seq == s0, "ELRS reload re-beeped (%u)",
+          (unsigned)(VH->buzzer_tone_seq - s0));
 
     ltx_model_t *m = AM();
     m->switch_cfg[1] = LTX_SW_CFG_3POS;
@@ -1890,9 +1903,13 @@ static void t_warnings(void)
     step(3000);
     CHECK(!C->rf_lost_active && VH->buzzer_tone_seq - s0 == 2, "back: lost %d beeps %u (want 2)", C->rf_lost_active,
           (unsigned)(VH->buzzer_tone_seq - s0));
-    /* no receiver after RF start (radio just on, receiver still off): never "lost", silent */
+    /* no receiver after RF start (radio just on, receiver still off): 2 ELRS-ready beeps, then never "lost" */
     ltx_virt_set_elrs_link(false, 52, 0, 0);
+    s0 = VH->buzzer_tone_seq;
     ltx_apply_rf(C); /* restart RF */
+    step(1000);
+    CHECK(C->elrs_lua.scan_state == LTX_ELRS_SCAN_READY && VH->buzzer_tone_seq - s0 == 2,
+          "ELRS ready after restart: state %u beeps %u", C->elrs_lua.scan_state, (unsigned)(VH->buzzer_tone_seq - s0));
     s0 = VH->buzzer_tone_seq;
     step(10000);
     CHECK(!C->rf_lost_active && !(ltx_active_warnings(C) & LTX_WARN_RF_LOST) && VH->buzzer_tone_seq == s0,
@@ -2400,6 +2417,134 @@ static void t_curves8(void)
     CHECK(C->store.models[3].crsf_model_id == 12, "saved Receiver ID lost: %u", C->store.models[3].crsf_model_id);
 }
 
+/* ELRS 4.x compatibility: hidden fields skipped, dense storage past fid 20, UINT16/INT16/STRING, 0x32 Bind */
+static void t_elrs_v4(void)
+{
+    g_id = "ELRS4";
+    world(true);
+    power_on(false);
+    step(500);
+    rf_mute = 1;
+
+    ltx_elrs_start_discovery(C, 0xEE);
+    /* Inject ELRS 4.0.0 DEVICE_INFO with 4 fields (including hidden + UINT16 + INT16 + STRING) */
+    uint8_t di[32];
+    int o = 0;
+    di[o++] = 0xC8;
+    di[o++] = 0;
+    di[o++] = 0x29;
+    di[o++] = 0xEA;
+    di[o++] = 0xEE;
+    memcpy(&di[o], "ELRS4 TX", 9);
+    o += 9;
+    di[o++] = 0x45;
+    di[o++] = 0x4C;
+    di[o++] = 0x52;
+    di[o++] = 0x53; /* ELRS serial */
+    di[o++] = 0;
+    di[o++] = 0;
+    di[o++] = 0;
+    di[o++] = 1; /* hw_ver */
+    di[o++] = 0;
+    di[o++] = 4;
+    di[o++] = 0;
+    di[o++] = 0; /* sw_ver = 4.0.0 */
+    di[o++] = 4; /* field_count */
+    di[o++] = 0; /* param_ver */
+    di[o++] = 0; /* CRC placeholder */
+    crsf_fin(di, o);
+    ltx_crsf_parse_frame(C, di, (uint8_t)o);
+    CHECK(C->elrs_lua.scan_state == LTX_ELRS_SCAN_READ && C->elrs_field_count == 4, "4.x DEVICE_INFO state %u fcnt %u",
+          C->elrs_lua.scan_state, C->elrs_field_count);
+
+    /* fid 1: hidden field (bit 7 set) -> must be skipped */
+    uint8_t e1[24] = { 0xC8, 0,   0x2B, 0xEA, 0xEE, 1, 0,  0, (uint8_t)(CRSF_PARAM_UINT8 | 0x80),
+                       'H',  'i', 'd',  0,    1,    0, 10, 0, 0 };
+    crsf_fin(e1, 18);
+    ltx_crsf_parse_frame(C, e1, 18);
+    CHECK(C->elrs_visible_count == 0 && C->elrs_next_field == 2, "hidden field not skipped (vis %u next %u)",
+          C->elrs_visible_count, C->elrs_next_field);
+
+    /* fid 2: UINT16 (val=5800, min=5000, max=6000, def=5800, unit="MHz") */
+    uint8_t e2[32] = { 0xC8, 0,    0x2B, 0xEA, 0xEE, 2,    0,    0,    CRSF_PARAM_UINT16,
+                       'F',  'r',  'e',  'q',  0,    0x16, 0xA8, 0x13, 0x88,
+                       0x17, 0x70, 0x16, 0xA8, 'M',  'H',  'z',  0,    0 };
+    crsf_fin(e2, 27);
+    ltx_crsf_parse_frame(C, e2, 27);
+
+    /* fid 3: INT16 (val=-250, min=-500, max=500, def=0) */
+    uint8_t e3[32] = { 0xC8, 0,    0x2B, 0xEA, 0xEE, 3,    0, 0, CRSF_PARAM_INT16, 'O', 'f', 's', 0, 0xFF, 0x06,
+                       0xFE, 0x0C, 0x01, 0xF4, 0x00, 0x00, 0, 0 };
+    crsf_fin(e3, 23);
+    ltx_crsf_parse_frame(C, e3, 23);
+
+    /* fid 4: STRING ("myphrase", maxlen=16) */
+    uint8_t e4[32] = {
+        0xC8, 0, 0x2B, 0xEA, 0xEE, 4, 0, 0, CRSF_PARAM_STRING, 'P', 'h', 'r', 0, 'a', 'b', 'c', 0, 16, 0
+    };
+    crsf_fin(e4, 19);
+    ltx_crsf_parse_frame(C, e4, 19);
+
+    CHECK(C->elrs_lua.scan_state == LTX_ELRS_SCAN_READY && C->elrs_lua.total_fields == 3 &&
+              C->elrs_lua.loaded_fields == 3,
+          "4.x dense finish: state %u tot %u load %u", C->elrs_lua.scan_state, C->elrs_lua.total_fields,
+          C->elrs_lua.loaded_fields);
+    CHECK(C->elrs_lua.fields[0].field_id == 2 && strcmp(C->elrs_lua.fields[0].options, "5800;5000;6000;5800") == 0 &&
+              strcmp(C->elrs_lua.fields[0].unit, "MHz") == 0,
+          "UINT16: fid %u opts '%s' unit '%s'", C->elrs_lua.fields[0].field_id, C->elrs_lua.fields[0].options,
+          C->elrs_lua.fields[0].unit);
+    CHECK(C->elrs_lua.fields[1].field_id == 3 && strcmp(C->elrs_lua.fields[1].options, "-250;-500;500;0") == 0,
+          "INT16: fid %u opts '%s'", C->elrs_lua.fields[1].field_id, C->elrs_lua.fields[1].options);
+    CHECK(C->elrs_lua.fields[2].field_id == 4 && strcmp(C->elrs_lua.fields[2].options, "abc") == 0 &&
+              C->elrs_lua.fields[2].max_val == 16,
+          "STRING: fid %u opts '%s' max %u", C->elrs_lua.fields[2].field_id, C->elrs_lua.fields[2].options,
+          C->elrs_lua.fields[2].max_val);
+
+    /* Multi-byte 0x2D write (UINT16 BE) */
+    uint8_t u16_bytes[2] = { 0x16, 0xDC };
+    ltx_elrs_write_raw(C, 0xEE, 2, u16_bytes, 2);
+    CHECK(VH->int_rf_last_tx_len == 9 && VH->int_rf_last_tx[2] == 0x2D && VH->int_rf_last_tx[5] == 2 &&
+              VH->int_rf_last_tx[6] == 0x16 && VH->int_rf_last_tx[7] == 0xDC,
+          "UINT16 0x2D write len %u type 0x%02X", VH->int_rf_last_tx_len, VH->int_rf_last_tx[2]);
+
+    /* ELRS 4.x Bind falls back to CRSF 0x32 (0x10 / 0x01) when no Bind Lua field exists */
+    CHECK(ltx_elrs_command(C, 0) && VH->int_rf_last_tx_len == 9 && VH->int_rf_last_tx[2] == 0x32 &&
+              VH->int_rf_last_tx[5] == 0x10 && VH->int_rf_last_tx[6] == 0x01,
+          "ELRS 4.x 0x32 Bind len %u type 0x%02X", VH->int_rf_last_tx_len, VH->int_rf_last_tx[2]);
+
+    /* Emergency Force RF Power (RAM-only): powers on even with rf_off=1, blocks auto-shutoff, resets on power-off */
+    C->store.global.rf_off = 1;
+    ltx_apply_rf(C);
+    C->ram_state_dirty = false;
+    CHECK(!C->int_rf_active && !VH->int_rf_powered && !C->rf_force_on, "pre-force RF should be off");
+    uint8_t req[16], resp[64];
+    uint8_t on_b = 1, off_b = 0;
+    uint16_t rql = ltx_msp2_build_frame('<', MSP2_LTX_FORCE_RF, &on_b, 1, req);
+    uint16_t rsl = ltx_msp_process_bytes(C, req, rql, resp, sizeof(resp));
+    CHECK(rsl >= 10 && resp[2] == '>' && resp[8] == 1 && C->rf_force_on && C->int_rf_active && VH->int_rf_powered &&
+              C->store.global.rf_off == 1 && !C->ram_state_dirty,
+          "FORCE_RF ON failed: force %d active %d pwr %d rf_off %u dirty %d", C->rf_force_on, C->int_rf_active,
+          VH->int_rf_powered, C->store.global.rf_off, C->ram_state_dirty);
+    /* Silent module stays powered well past boot grace + 5 retries (never auto-shutoff) */
+    step(15000);
+    CHECK(C->rf_force_on && C->int_rf_active && VH->int_rf_powered && C->elrs_lua.scan_state == LTX_ELRS_SCAN_FAILED,
+          "FORCE_RF auto-shutoff triggered: force %d active %d pwr %d state %u", C->rf_force_on, C->int_rf_active,
+          VH->int_rf_powered, C->elrs_lua.scan_state);
+    /* Turning FORCE_RF OFF restores global rf_off=1 */
+    rql = ltx_msp2_build_frame('<', MSP2_LTX_FORCE_RF, &off_b, 1, req);
+    rsl = ltx_msp_process_bytes(C, req, rql, resp, sizeof(resp));
+    CHECK(rsl >= 10 && resp[2] == '>' && resp[8] == 0 && !C->rf_force_on && !C->int_rf_active && !VH->int_rf_powered,
+          "FORCE_RF OFF did not restore rf_off: force %d active %d pwr %d", C->rf_force_on, C->int_rf_active,
+          VH->int_rf_powered);
+    /* Power-off clears FORCE_RF automatically */
+    rql = ltx_msp2_build_frame('<', MSP2_LTX_FORCE_RF, &on_b, 1, req);
+    (void)ltx_msp_process_bytes(C, req, rql, resp, sizeof(resp));
+    CHECK(C->rf_force_on, "FORCE_RF not re-enabled");
+    ltx_power_off(C);
+    CHECK(!C->rf_force_on && !C->int_rf_active && !VH->int_rf_powered, "power-off did not clear FORCE_RF");
+    rf_mute = 0;
+}
+
 int main(int argc, char **argv)
 {
     (void)argc;
@@ -2437,6 +2582,7 @@ int main(int argc, char **argv)
     t_gaps();
     t_curves8();
     t_btn_pt_dfu();
+    t_elrs_v4();
     printf("RESULT: %d pass, %d fail\n", g_pass, g_fail);
     free(C);
     return g_fail ? 1 : 0;

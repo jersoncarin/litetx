@@ -36,6 +36,7 @@ export const MSP2_LTX_ELRS_LUA_WRITE = 0x4c0f;
 export const MSP2_LTX_SAVE_FLASH = 0x4c11;
 export const MSP2_LTX_FINDER = 0x4c12; // [on]: start / stop the ELRS Finder
 export const MSP2_LTX_TELEMETRY = 0x4c13; // [clear?]: read (or clear) CRSF telemetry sensors
+export const MSP2_LTX_FORCE_RF = 0x4c14; // [on]: RAM-only recovery override (resets on power-off)
 
 export const LTX_TELEM_SIZE = 109; // sizeof(ltx_telem_state_t)
 export const TELEM_SEEN_LINK = 0x01;
@@ -123,6 +124,7 @@ export interface LtxLiveStatus {
   uplinkSnr: number;
   txPowerMw: number;
   intRfActive: boolean;
+  rfForceOn: boolean;
   leds: number[]; // 6 LEDs
   swState: number[]; // 5 switches (SA..SE)
   btnMDown: boolean;
@@ -402,6 +404,7 @@ export function unpackStatusPayload(p: Uint8Array): LtxLiveStatus {
     uplinkSnr: dv.getInt8(28),
     txPowerMw: dv.getUint16(29, true),
     intRfActive: p[31] !== 0,
+    rfForceOn: p[32] !== 0,
     leds,
     swState,
     btnMDown: p[44] !== 0,
@@ -763,6 +766,74 @@ export function formatElrsSwVer(swVer: number): string {
   return b3 === 0 ? `v${b2}.${b1}.${b0}` : `v${b3}.${b2}.${b1}`;
 }
 
+export function elrsMajorVer(swVer?: number): number {
+  if (!swVer) return 0;
+  const b3 = (swVer >>> 24) & 0xff;
+  return b3 === 0 ? (swVer >>> 16) & 0xff : b3;
+}
+
+const ELRS_RFMD_V3: Record<number, string> = {
+  1: '25Hz',
+  2: '50Hz',
+  3: '100Hz',
+  4: '100HzFull',
+  5: '150Hz',
+  6: '200Hz',
+  7: '250Hz',
+  8: '333HzFull',
+  9: '500Hz',
+  10: 'D250',
+  11: 'D500',
+  12: 'F500',
+  13: 'F1000',
+  14: 'D50',
+  15: '200HzFull',
+  16: 'DK500',
+  17: 'K1000',
+  18: '9K1000',
+  19: 'K1000Full',
+};
+
+const ELRS_RFMD_V4: Record<number, string> = {
+  0: '25Hz',
+  1: '50Hz',
+  2: '100Hz',
+  3: '100HzFull',
+  4: '150Hz',
+  5: '200Hz',
+  6: '200HzFull',
+  7: '250Hz',
+  8: '333HzFull',
+  9: '500Hz',
+  10: 'D50',
+  11: 'K1000Full',
+  20: '25Hz',
+  21: '50Hz',
+  22: '100Hz',
+  23: '100HzFull',
+  24: '150Hz',
+  25: '200Hz',
+  26: '200HzFull',
+  27: '250Hz',
+  28: '333HzFull',
+  29: '500Hz',
+  30: 'D250',
+  31: 'D500',
+  32: 'F500',
+  33: 'F1000',
+  34: 'DK250',
+  35: 'DK500',
+  36: 'K1000',
+  100: 'X100Full',
+  101: 'X150',
+};
+
+export function formatElrsRfMode(rfMode: number, swVer?: number): string {
+  const maj = elrsMajorVer(swVer);
+  const name = maj >= 4 ? ELRS_RFMD_V4[rfMode] : maj === 3 ? ELRS_RFMD_V3[rfMode] : undefined;
+  return name ?? String(rfMode);
+}
+
 export function unpackElrsLuaState(p: Uint8Array): LtxElrsLuaState {
   const dv = new DataView(p.buffer, p.byteOffset, p.byteLength);
   const targetAddr = p[0];
@@ -783,14 +854,27 @@ export function unpackElrsLuaState(p: Uint8Array): LtxElrsLuaState {
     const parentId = p[b + 1];
     const dataType = p[b + 2];
     const isSigned = dataType === 0x01; // CRSF_PARAM_INT8
-    const value = isSigned ? dv.getInt8(b + 3) : p[b + 3];
-    const minVal = isSigned ? dv.getInt8(b + 4) : p[b + 4];
-    const maxVal = isSigned ? dv.getInt8(b + 5) : p[b + 5];
-    const defaultVal = isSigned ? dv.getInt8(b + 6) : p[b + 6];
+    let value = isSigned ? dv.getInt8(b + 3) : p[b + 3];
+    let minVal = isSigned ? dv.getInt8(b + 4) : p[b + 4];
+    let maxVal = isSigned ? dv.getInt8(b + 5) : p[b + 5];
+    let defaultVal = isSigned ? dv.getInt8(b + 6) : p[b + 6];
     const name = readCString(p, b + 7, 24);
     const rawOptions = readCString(p, b + 31, 112);
     const unit = readCString(p, b + 143, 8);
-    const options = rawOptions ? rawOptions.split(';') : [];
+    let options: string[] = [];
+
+    if (dataType === 0x02 || dataType === 0x03) {
+      // UINT16 / INT16 values encoded as "val;min;max;def" in options
+      const parts = rawOptions.split(';').map((s) => Number(s));
+      if (parts.length >= 4 && parts.every((n) => Number.isFinite(n))) {
+        value = parts[0];
+        minVal = parts[1];
+        maxVal = parts[2];
+        defaultVal = parts[3];
+      }
+    } else if (rawOptions) {
+      options = rawOptions.split(';').map((s) => s.replace(/\u00c0/g, '↑').replace(/\u00c1/g, '↓'));
+    }
 
     fields.push({
       fieldId,

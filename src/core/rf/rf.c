@@ -91,6 +91,7 @@ void ltx_set_rf(ltx_core_t *core, bool on)
     uint32_t now = core->hal->millis();
     core->elrs_id_pending = on;
     core->elrs_rx_seen = false;
+    core->elrs_ready_beeped = false;
     core->elrs_boot_until_ms = on ? (now + LTX_ELRS_BOOT_GRACE_MS) : 0U;
     core->int_rf_last_rx_ms = now;
     core->last_crsf_tx_ms = now;
@@ -100,13 +101,14 @@ void ltx_set_rf(ltx_core_t *core, bool on)
 void ltx_apply_rf(ltx_core_t *core)
 {
     core->sf_rf_override = false;
-    ltx_set_rf(core, core->store.global.rf_off == 0U);
+    ltx_set_rf(core, core->rf_force_on || core->store.global.rf_off == 0U);
 }
 
 /* After a model change or reset: re-apply RF if overridden, otherwise send the model's Receiver ID */
 void ltx_restore_rf(ltx_core_t *core, bool model_id_changed)
 {
-    if (core->sf_rf_override || core->int_rf_active != (core->store.global.rf_off == 0U)) {
+    bool want_rf = core->rf_force_on || core->store.global.rf_off == 0U;
+    if (core->sf_rf_override || core->int_rf_active != want_rf) {
         ltx_apply_rf(core);
     } else if (core->int_rf_active) {
         ltx_elrs_send_model_id(core);

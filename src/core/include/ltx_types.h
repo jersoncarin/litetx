@@ -51,13 +51,14 @@
 #define LTX_ELRS_SCAN_FAILED 4 /* module did not answer after LTX_ELRS_MAX_RETRIES */
 
 #define LTX_DEBOUNCE_MS        20U
-#define LTX_LINK_TIMEOUT_MS    1000U /* link stats expire without a 0x14 frame */
-#define LTX_ELRS_BOOT_GRACE_MS 4000U /* wait for ELRS module boot before counting retries */
-#define LTX_ELRS_TX_QUIET_MS   200U  /* hold UART TX briefly after cold RF power-on while ESP ROM boots */
-#define LTX_ELRS_ALIVE_MS      2000U /* module heard within this long: alive, never auto-shutoff */
-#define LTX_ELRS_RETRY_MS      500U  /* re-send 0x28 / 0x2C after this long without answer */
+#define LTX_LINK_TIMEOUT_MS    1000U  /* link stats expire without a 0x14 frame */
+#define LTX_ELRS_BOOT_GRACE_MS 10000U /* wait for ELRS 3.x/4.x boot + baud auto-cycle before counting retries */
+#define LTX_ELRS_TX_QUIET_MS   200U   /* hold UART TX briefly after cold RF power-on while ESP ROM boots */
+#define LTX_ELRS_ALIVE_MS      2000U  /* module heard within this long: alive, never auto-shutoff */
+#define LTX_ELRS_RETRY_MS      500U   /* re-send 0x28 / 0x2C after this long without answer */
 #define LTX_ELRS_MAX_RETRIES   5U
 #define LTX_ELRS_QUIET_MS      1000U /* module silent or RC frames paused this long: ELRS wants the Receiver ID again */
+#define LTX_ELRS_WRITE_MAX_LEN 33U   /* max CRSF 0x2D value payload (up to 32-char string + NUL) */
 #define LTX_CRSF_RX_BUF_SIZE   512U
 #define LTX_CRSF_MAX_FRAME_LEN 253U /* largest accepted CRSF length byte (frame <= 255 bytes) */
 #define LTX_ELRS_CHUNK_BUF_SIZE  512U
@@ -160,6 +161,8 @@
 
 #define CRSF_PARAM_UINT8     0x00
 #define CRSF_PARAM_INT8      0x01
+#define CRSF_PARAM_UINT16    0x02
+#define CRSF_PARAM_INT16     0x03
 #define CRSF_PARAM_SELECTION 0x09
 #define CRSF_PARAM_STRING    0x0A
 #define CRSF_PARAM_FOLDER    0x0B

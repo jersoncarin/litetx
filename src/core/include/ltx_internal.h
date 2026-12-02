@@ -138,6 +138,7 @@ void ltx_elrs_scan_finish(ltx_core_t *core, uint8_t state);
 void ltx_elrs_field_done(ltx_core_t *core, uint8_t fid);
 void ltx_elrs_discovery_tick(ltx_core_t *core, uint32_t now_ms);
 void ltx_elrs_try_pending(ltx_core_t *core, bool final);
+void ltx_elrs_write_raw(ltx_core_t *core, uint8_t target_addr, uint8_t field_id, const uint8_t *data, uint8_t len);
 
 /* Passthrough, power, boot */
 bool ltx_pt_sniff_exit(ltx_core_t *core, uint8_t byte);

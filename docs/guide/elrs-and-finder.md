@@ -13,11 +13,11 @@ You can start ExpressLRS Binding in two ways:
 
 ## ELRS Settings & Firmware Version (`RF Settings → RF Module`)
 
-When RF is **ON**, LiteTX loads your ExpressLRS settings automatically:
+LiteTX works with both **ExpressLRS 3.x and 4.x** modules. When RF is **ON**, the radio connects to the ELRS module automatically and plays **2 short beeps** once the module is ready (no beep plays when RF is OFF):
 
 - **RF Toggle:** Turns the RF module ON or OFF globally (also mapped to **`M + Power`** by default).
 - **Receiver / Model ID (`0–63`):** Saved **per model**. Each model slot can have its own Model Match ID and ExpressLRS profile (Packet Rate, Telem Ratio, Switch Mode, TX Power, Dynamic Power).
-- **TX Params / RX Params:** Switch between your transmitter module and a connected receiver. The ExpressLRS firmware version (e.g. `v3.5.x`) appears right next to the device name.
+- **TX Params / RX Params:** Switch between your transmitter module and a connected receiver. The ExpressLRS firmware version (e.g. `v3.5.x` or `v4.0.x`) appears right next to the device name.
 - **Enable WiFi:** Starts WiFi mode on the ELRS module so you can open its web interface (`10.0.0.1`).
 
 ## ELRS Finder — Lost-Model Locator

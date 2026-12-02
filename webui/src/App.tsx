@@ -58,6 +58,7 @@ export function App() {
     writeElrsParam,
     reloadElrsParams,
     startElrsCommand,
+    confirmElrsCommand,
     cancelElrsCommand,
     cancelCalibration,
     togglePassthrough,
@@ -203,6 +204,7 @@ export function App() {
                   reloadElrsParams={reloadElrsParams}
                   writeElrsParam={writeElrsParam}
                   startElrsCommand={startElrsCommand}
+                  confirmElrsCommand={confirmElrsCommand}
                   cancelElrsCommand={cancelElrsCommand}
                 />
               )}
@@ -223,6 +225,7 @@ export function App() {
                 <TelemetryPage
                   status={status}
                   telemetry={telemetry}
+                  elrsSwVer={elrsLua?.swVer}
                   setTelemetry={setTelemetry}
                   sendMspV2={sendMspV2}
                 />

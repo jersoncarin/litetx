@@ -225,9 +225,12 @@ typedef struct {
 
     bool int_rf_active;
     bool int_rf_powered;
+    bool rf_force_on;            /* RAM-only recovery override: keeps RF powered, resets on power-off */
     bool elrs_tx_quiet_active;   /* suppress UART TX right after cold power-on */
     bool elrs_id_pending;        /* send the Receiver ID right after the next frame from the module */
     bool elrs_rx_seen;           /* at least one valid CRSF frame heard since RF started */
+    bool elrs_ready_beeped;      /* 2x ready beep already played for this RF power-on */
+    bool elrs_in_place;          /* in-place reload active; compact hidden fields on finish */
     uint32_t elrs_tx_ready_ms;   /* end of the cold power-on TX quiet window */
     uint32_t elrs_boot_until_ms; /* grace window after power-on before discovery counts retries */
     uint32_t int_rf_last_rx_ms;
@@ -238,8 +241,10 @@ typedef struct {
     ltx_elrs_lua_state_t elrs_lua;
     uint32_t link_last_rx_ms;
     uint8_t elrs_retries;
-    uint8_t elrs_field_count; /* real count from 0x29 (may exceed LTX_ELRS_MAX_FIELDS) */
+    uint8_t elrs_field_count;   /* real count from 0x29 (may exceed LTX_ELRS_MAX_FIELDS) */
+    uint8_t elrs_visible_count; /* visible fields currently stored in elrs_lua.fields[] */
     uint8_t elrs_next_field;
+    uint32_t elrs_reload_seen_mask;   /* slots seen during an in-place reload */
     uint8_t elrs_bind_field_id;       /* 0 = unknown */
     uint8_t elrs_wifi_field_id;       /* 0 = unknown */
     uint8_t elrs_pending_cmd;         /* ltx_elrs_command() cmd + 1 waiting for discovery, 0 = none */

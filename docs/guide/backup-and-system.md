@@ -52,6 +52,7 @@ The WebUI header and **System → Backup & DFU → Radio Info** show your live r
 ### "ELRS module not responding"
 - Go to **RF Settings → RF Module** and switch **RF** back **ON** (or press **`M + Power`**).
 - If you just finished flashing the ELRS module over Passthrough, power-cycle the radio once cleanly.
+- **Recovery (wrong serial pins / silent ELRS module):** Open **System → Backup & DFU** and turn on **Force RF Power (Recovery)**. This keeps the internal ELRS module powered ON even when RF is set to OFF and disables silent-module auto-shutoff, so you can wait 60 seconds for the module's `ExpressLRS TX` WiFi hotspot to fix its settings or start **ELRS Passthrough** to reflash it. This override is temporary and resets automatically when you power off or reboot.
 
 ### "Your radio is running firmware vX.X.X, which is older/newer than this configurator"
 - The radio firmware and WebUI configurator are from different versions.

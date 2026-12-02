@@ -220,16 +220,26 @@ export function useRadioActions(deps: RadioActionsDeps) {
 
   // Write CRSF parameter via MSP2_LTX_ELRS_LUA_WRITE and read back after module 0x2B echo settles
   const writeElrsParam = useCallback(
-    async (field: LtxElrsField, val: number, targetOverride?: number): Promise<LtxElrsLuaState | null> => {
+    async (field: LtxElrsField, val: number | string, targetOverride?: number): Promise<LtxElrsLuaState | null> => {
       const target = targetOverride ?? elrsTargetRef.current ?? 0xee;
-      const byteVal = val & 0xff;
+      let payload: Uint8Array;
+      if (field.dataType === 0x02 || field.dataType === 0x03) {
+        const n = Number(val) & 0xffff;
+        payload = new Uint8Array([target, field.fieldId, (n >>> 8) & 0xff, n & 0xff]);
+      } else if (field.dataType === 0x0a) {
+        const maxLen = field.maxVal > 0 ? Math.min(field.maxVal, 32) : 32;
+        const text = String(val).replace(/\0/g, '').slice(0, maxLen);
+        const bytes = new Uint8Array(2 + text.length + 1);
+        bytes[0] = target;
+        bytes[1] = field.fieldId;
+        for (let i = 0; i < text.length; i++) bytes[2 + i] = text.charCodeAt(i) & 0x7f;
+        bytes[2 + text.length] = 0;
+        payload = bytes;
+      } else {
+        payload = new Uint8Array([target, field.fieldId, Number(val) & 0xff]);
+      }
       try {
-        const wRes = await sendMspV2(
-          MSP2_LTX_ELRS_LUA_WRITE,
-          new Uint8Array([target, field.fieldId, byteVal]),
-          true,
-          `CRSF_WRITE_0x2D_${field.name}`,
-        );
+        const wRes = await sendMspV2(MSP2_LTX_ELRS_LUA_WRITE, payload, true, `CRSF_WRITE_0x2D_${field.name}`);
         if (!wRes || !wRes.ok) {
           setNotice(`ELRS write for "${field.name}" was rejected by radio.`);
           return null;
@@ -275,41 +285,79 @@ export function useRadioActions(deps: RadioActionsDeps) {
     [clearElrsModalTimers, sendMspV2],
   );
 
-  // ELRS COMMAND (0x0D) Start: send START, open the modal, then finish (bind) or poll until done
+  const scheduleElrsCommandPoll = (field: LtxElrsField, cmdTarget: number) => {
+    const poll = async () => {
+      const handle = cmdPollerRef.current;
+      if (activePageRef.current !== 'elrs') {
+        clearElrsModalTimers();
+        setCmdModalField(null);
+        return;
+      }
+      const nextLua = await writeElrsParam(field, 6, cmdTarget); // 6 = CMD_QUERY
+      if (cmdPollerRef.current !== handle) return;
+      const updated = nextLua?.fields.find((f) => f.fieldId === field.fieldId);
+      if (updated) {
+        setCmdModalField(updated);
+        if (updated.value === 0) {
+          clearElrsModalTimers();
+          setCmdModalField(null);
+          return;
+        }
+        if (updated.value === 3) {
+          // CMD_ASKCONFIRM: wait for user Confirm or Cancel instead of polling
+          cmdPollerRef.current = null;
+          return;
+        }
+      }
+      cmdPollerRef.current = setTimeout(poll, 1500);
+    };
+    cmdPollerRef.current = setTimeout(poll, 1500);
+  };
+
+  // ELRS COMMAND (0x0D) Start: send CLICK, open modal, then finish (bind) or poll until done
   const startElrsCommand = (field: LtxElrsField) => {
     clearElrsModalTimers();
     const cmdTarget = elrsLua?.targetAddr || 0xee;
     cmdTargetRef.current = cmdTarget;
-    writeElrsParam(field, 1, cmdTarget); // 1 = START
     setCmdModalField(field);
+    writeElrsParam(field, 1, cmdTarget).then((nextLua) => {
+      const updated = nextLua?.fields.find((f) => f.fieldId === field.fieldId);
+      if (updated) {
+        setCmdModalField(updated);
+        if (updated.value === 3) {
+          clearElrsModalTimers();
+        }
+      }
+    });
 
     if (isElrsBindCommand(field)) {
       cmdTimerRef.current = setTimeout(() => {
         cmdTimerRef.current = null;
-        writeElrsParam(field, 6, cmdTarget); // 6 = POLL / Finish
+        writeElrsParam(field, 6, cmdTarget); // 6 = CMD_QUERY / Finish
         setCmdModalField(null);
       }, 2200);
     } else {
-      // POLL 1.5 s after the previous poll finished, so slow replies never overlap
-      const poll = async () => {
-        const handle = cmdPollerRef.current;
-        if (activePageRef.current !== 'elrs') {
-          clearElrsModalTimers();
-          setCmdModalField(null);
-          return;
-        }
-        const nextLua = await writeElrsParam(field, 6, cmdTarget); // 6 = POLL
-        if (cmdPollerRef.current !== handle) return; // cancelled or replaced meanwhile
-        const updated = nextLua?.fields.find((f) => f.fieldId === field.fieldId);
-        if (updated && updated.value === 0) {
-          clearElrsModalTimers();
-          setCmdModalField(null);
-          return;
-        }
-        cmdPollerRef.current = setTimeout(poll, 1500);
-      };
-      cmdPollerRef.current = setTimeout(poll, 1500);
+      scheduleElrsCommandPoll(field, cmdTarget);
     }
+  };
+
+  // Modal Confirm: send CMD_CONFIRMED (4) for ELRS 4.x confirmation commands and resume polling
+  const confirmElrsCommand = (field: LtxElrsField | null) => {
+    if (!field) return;
+    clearElrsModalTimers();
+    const cmdTarget = cmdTargetRef.current;
+    writeElrsParam(field, 4, cmdTarget).then((nextLua) => {
+      const updated = nextLua?.fields.find((f) => f.fieldId === field.fieldId);
+      if (updated) {
+        setCmdModalField(updated);
+        if (updated.value === 0) {
+          clearElrsModalTimers();
+          setCmdModalField(null);
+          return;
+        }
+      }
+      scheduleElrsCommandPoll(field, cmdTarget);
+    });
   };
 
   // Modal Cancel: stop timers and send CANCEL to the device the command was started on
@@ -317,7 +365,7 @@ export function useRadioActions(deps: RadioActionsDeps) {
     clearElrsModalTimers();
     setCmdModalField(null);
     if (field) {
-      writeElrsParam(field, 5, cmdTargetRef.current); // 5 = CANCEL / Stop
+      writeElrsParam(field, 5, cmdTargetRef.current); // 5 = CMD_CANCEL
     }
   };
 
@@ -372,6 +420,7 @@ export function useRadioActions(deps: RadioActionsDeps) {
     writeElrsParam,
     reloadElrsParams,
     startElrsCommand,
+    confirmElrsCommand,
     cancelElrsCommand,
     cancelCalibration,
     togglePassthrough,

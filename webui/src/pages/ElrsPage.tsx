@@ -25,6 +25,7 @@ interface ElrsPageProps {
   reloadElrsParams: Radio['reloadElrsParams'];
   writeElrsParam: Radio['writeElrsParam'];
   startElrsCommand: Radio['startElrsCommand'];
+  confirmElrsCommand: Radio['confirmElrsCommand'];
   cancelElrsCommand: Radio['cancelElrsCommand'];
 }
 
@@ -41,6 +42,7 @@ export function ElrsPage({
   reloadElrsParams,
   writeElrsParam,
   startElrsCommand,
+  confirmElrsCommand,
   cancelElrsCommand,
 }: ElrsPageProps) {
   const rfMode: 'off' | 'internal' = globalCfg.rfOff ? 'off' : 'internal';
@@ -97,9 +99,11 @@ export function ElrsPage({
       );
     }
 
-    const isNumericField = field.dataType === 0x00 || field.dataType === 0x01;
-    const numTypeMin = field.dataType === 0x01 ? -128 : 0;
-    const numTypeMax = field.dataType === 0x01 ? 127 : 255;
+    const isNumericField =
+      field.dataType === 0x00 || field.dataType === 0x01 || field.dataType === 0x02 || field.dataType === 0x03;
+    const numTypeMin = field.dataType === 0x01 ? -128 : field.dataType === 0x03 ? -32768 : 0;
+    const numTypeMax =
+      field.dataType === 0x01 ? 127 : field.dataType === 0x02 ? 65535 : field.dataType === 0x03 ? 32767 : 255;
     const numLo = field.minVal <= field.maxVal ? clamp(field.minVal, numTypeMin, numTypeMax) : numTypeMin;
     const numHi = field.minVal <= field.maxVal ? clamp(field.maxVal, numTypeMin, numTypeMax) : numTypeMax;
 
@@ -108,7 +112,7 @@ export function ElrsPage({
         <span className="setting-label">{field.name}</span>
         <div className="setting-control">
           {isNumericField && (
-            /* CRSF UINT8 (0x00) / INT8 (0x01) numeric parameter */
+            /* CRSF UINT8/INT8/UINT16/INT16 numeric parameter */
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <NumberInput
                 min={numLo}
@@ -126,7 +130,7 @@ export function ElrsPage({
           )}
 
           {field.dataType === 0x09 &&
-            /* CRSF TEXT_SELECTION (0x09): options start at minVal when the list is trimmed to min..max */
+            /* CRSF TEXT_SELECTION (0x09): skip empty disabled slots and respect minVal offset */
             (() => {
               const offset =
                 field.minVal > 0 &&
@@ -134,16 +138,18 @@ export function ElrsPage({
                 field.options.length === field.maxVal - field.minVal + 1
                   ? field.minVal
                   : 0;
+              const validCount = field.options.filter((opt) => opt.length > 0).length;
               return (
                 <select
                   value={field.value}
+                  disabled={validCount <= 1}
                   onChange={(e) => {
                     writeElrsParam(field, +e.target.value);
                   }}
                 >
                   {field.options.map((opt, idx) => {
                     const wireVal = offset + idx;
-                    if (!opt && (wireVal < field.minVal || wireVal > field.maxVal)) return null;
+                    if (!opt && wireVal !== field.value) return null;
                     return (
                       <option key={wireVal} value={wireVal}>
                         {opt} {field.unit}
@@ -154,9 +160,36 @@ export function ElrsPage({
               );
             })()}
 
+          {field.dataType === 0x0a && (
+            /* CRSF STRING (0x0A) */
+            <input
+              key={`${field.fieldId}:${field.rawOptions}`}
+              type="text"
+              defaultValue={field.rawOptions}
+              maxLength={field.maxVal > 0 ? Math.min(field.maxVal, 32) : 32}
+              style={{ minWidth: 150 }}
+              onBlur={(e) => {
+                if (e.target.value !== field.rawOptions) {
+                  writeElrsParam(field, e.target.value);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.currentTarget.blur();
+                }
+              }}
+            />
+          )}
+
           {field.dataType === 0x0d && (
             /* CRSF COMMAND (0x0D) — opens the command dialog */
-            <button className="small-btn" style={{ minWidth: 110 }} onClick={() => startElrsCommand(field)}>
+            <button
+              className="small-btn"
+              style={{ minWidth: 110 }}
+              onClick={() => {
+                startElrsCommand(field);
+              }}
+            >
               Start
             </button>
           )}
@@ -295,7 +328,17 @@ export function ElrsPage({
         </div>
       )}
 
-      {cmdModalField && <ElrsCommandModal field={cmdModalField} onCancel={() => cancelElrsCommand(cmdModalField)} />}
+      {cmdModalField && (
+        <ElrsCommandModal
+          field={cmdModalField}
+          onConfirm={() => {
+            confirmElrsCommand(cmdModalField);
+          }}
+          onCancel={() => {
+            cancelElrsCommand(cmdModalField);
+          }}
+        />
+      )}
     </div>
   );
 }
