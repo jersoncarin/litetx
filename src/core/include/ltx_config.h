@@ -103,11 +103,11 @@ typedef struct {
 } ltx_output_t;
 
 typedef struct {
-    uint8_t func;   /* ltx_ls_func_t */
-    uint8_t v1;     /* source or switch code */
-    int16_t v2;     /* threshold or switch code */
-    uint8_t and_sw; /* ltx_switch_cond_t */
-    uint8_t reserved;
+    uint8_t func;     /* ltx_ls_func_t */
+    uint8_t v1;       /* source or switch code */
+    int16_t v2;       /* threshold or switch code */
+    uint8_t and_sw;   /* ltx_switch_cond_t */
+    uint8_t delay_ds; /* 0.1 s hold before turning on (0 = instant, ignored by Sticky) */
 } ltx_logical_sw_t;
 
 typedef struct {

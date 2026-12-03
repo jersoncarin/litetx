@@ -40,16 +40,114 @@ bool ltx_eval_switch_cond(uint8_t sw_code, const ltx_core_t *core)
     return invert ? !res : res;
 }
 
-void ltx_mixer_logical_switches(ltx_core_t *core, const ltx_model_t *m)
+/* rad * 10000 -> integer degrees (-180..180), avoiding float */
+static int16_t mrad10_to_deg(int16_t v)
+{
+    int32_t num = (int32_t)v * 573;
+    return (int16_t)((num >= 0 ? (num + 50000) : (num - 50000)) / 100000);
+}
+
+/* Reads a comparison source; returns false when a telemetry sensor is disconnected or unseen */
+static bool read_ls_source(const ltx_core_t *core, uint8_t src, int16_t *out)
+{
+    if (src < LTX_SRC_MIX_COUNT) {
+        *out = core->sources[src];
+        return true;
+    }
+    const ltx_telem_state_t *t = &core->telem;
+    if (!t->connected) return false;
+    uint8_t need = 0;
+    int32_t val = 0;
+    switch (src) {
+    case LTX_SRC_TLM_RSSI:
+        need = LTX_TELEM_SEEN_LINK;
+        val = t->uplink_rssi_dbm;
+        break;
+    case LTX_SRC_TLM_LQ:
+        need = LTX_TELEM_SEEN_LINK;
+        val = t->uplink_lq;
+        break;
+    case LTX_SRC_TLM_SNR:
+        need = LTX_TELEM_SEEN_LINK;
+        val = t->uplink_snr;
+        break;
+    case LTX_SRC_TLM_TX_PWR:
+        need = LTX_TELEM_SEEN_LINK;
+        val = t->tx_power_mw;
+        break;
+    case LTX_SRC_TLM_DL_RSSI:
+        need = LTX_TELEM_SEEN_LINK;
+        val = t->downlink_rssi_dbm;
+        break;
+    case LTX_SRC_TLM_DL_LQ:
+        need = LTX_TELEM_SEEN_LINK;
+        val = t->downlink_lq;
+        break;
+    case LTX_SRC_TLM_RX_VBAT:
+        need = LTX_TELEM_SEEN_BATT;
+        val = (int32_t)(t->rx_vbat_mv / 100U);
+        break;
+    case LTX_SRC_TLM_RX_CURR:
+        need = LTX_TELEM_SEEN_BATT;
+        val = t->rx_curr_da;
+        break;
+    case LTX_SRC_TLM_RX_FUEL:
+        need = LTX_TELEM_SEEN_BATT;
+        val = (t->rx_fuel_mah > 32767U) ? 32767 : (int32_t)t->rx_fuel_mah;
+        break;
+    case LTX_SRC_TLM_RX_BATT_PCT:
+        need = LTX_TELEM_SEEN_BATT;
+        val = t->rx_batt_pct;
+        break;
+    case LTX_SRC_TLM_GPS_SATS:
+        need = LTX_TELEM_SEEN_GPS;
+        val = t->gps_sats;
+        break;
+    case LTX_SRC_TLM_GPS_SPD:
+        need = LTX_TELEM_SEEN_GPS;
+        val = t->gps_gspd_dkmh;
+        break;
+    case LTX_SRC_TLM_GPS_ALT:
+        need = LTX_TELEM_SEEN_GPS;
+        val = t->gps_alt_m;
+        break;
+    case LTX_SRC_TLM_BARO_ALT:
+        need = LTX_TELEM_SEEN_BARO;
+        val = t->baro_alt_dm;
+        break;
+    case LTX_SRC_TLM_VSPD:
+        need = LTX_TELEM_SEEN_VARIO;
+        val = t->vspd_cms / 10;
+        break;
+    case LTX_SRC_TLM_PITCH:
+        need = LTX_TELEM_SEEN_ATTITUDE;
+        val = mrad10_to_deg(t->pitch_mrad10);
+        break;
+    case LTX_SRC_TLM_ROLL:
+        need = LTX_TELEM_SEEN_ATTITUDE;
+        val = mrad10_to_deg(t->roll_mrad10);
+        break;
+    case LTX_SRC_TLM_YAW:
+        need = LTX_TELEM_SEEN_ATTITUDE;
+        val = mrad10_to_deg(t->yaw_mrad10);
+        break;
+    default: return false;
+    }
+    if ((t->seen_mask & need) == 0U) return false;
+    *out = (int16_t)ltx_clamp_i32(val, -32768, 32767);
+    return true;
+}
+
+void ltx_mixer_logical_switches(ltx_core_t *core, const ltx_model_t *m, uint16_t dt_ms)
 {
     for (int i = 0; i < LTX_MAX_LOGICAL_SW; i++) {
         const ltx_logical_sw_t *ls = &m->logical_sw[i];
         bool res = false;
-        int16_t a = (ls->v1 < LTX_SRC_COUNT) ? core->sources[ls->v1] : 0;
+        int16_t a = 0;
         switch (ls->func) {
-        case LTX_LS_A_GT_X:     res = (a > ls->v2); break;
-        case LTX_LS_A_LT_X:     res = (a < ls->v2); break;
-        case LTX_LS_ABS_A_GT_X: res = ((a < 0 ? -a : a) > ls->v2); break;
+        case LTX_LS_A_GT_X:     res = read_ls_source(core, ls->v1, &a) && (a > ls->v2); break;
+        case LTX_LS_A_LT_X:     res = read_ls_source(core, ls->v1, &a) && (a < ls->v2); break;
+        case LTX_LS_ABS_A_GT_X: res = read_ls_source(core, ls->v1, &a) && ((a < 0 ? -a : a) > ls->v2); break;
         case LTX_LS_AND: res = ltx_eval_switch_cond(ls->v1, core) && ltx_eval_switch_cond((uint8_t)ls->v2, core); break;
         case LTX_LS_OR:  res = ltx_eval_switch_cond(ls->v1, core) || ltx_eval_switch_cond((uint8_t)ls->v2, core); break;
         case LTX_LS_XOR: res = ltx_eval_switch_cond(ls->v1, core) != ltx_eval_switch_cond((uint8_t)ls->v2, core); break;
@@ -68,6 +166,18 @@ void ltx_mixer_logical_switches(ltx_core_t *core, const ltx_model_t *m)
         }
         if (ls->and_sw != LTX_SW_ALWAYS && ls->func != LTX_LS_STICKY) {
             res = res && ltx_eval_switch_cond(ls->and_sw, core);
+        }
+        if (ls->func != LTX_LS_STICKY && ls->delay_ds > 0U) {
+            uint16_t need_ms = (uint16_t)ls->delay_ds * 100U;
+            if (!res) {
+                core->ls_delay_ms[i] = 0;
+            } else {
+                uint32_t acc = (uint32_t)core->ls_delay_ms[i] + dt_ms;
+                core->ls_delay_ms[i] = (acc >= need_ms) ? need_ms : (uint16_t)acc;
+                res = (core->ls_delay_ms[i] >= need_ms);
+            }
+        } else {
+            core->ls_delay_ms[i] = 0;
         }
         core->ls_state[i] = res;
         core->sources[LTX_SRC_LS1 + i] = res ? LTX_RESX : -LTX_RESX;
@@ -92,7 +202,7 @@ static void special_fn_beep(ltx_core_t *core, int16_t pattern)
     ltx_beep_sequence(core, core->store.global.buzzer.default_freq_hz, count);
 }
 
-void ltx_mixer_special_fn(ltx_core_t *core, const ltx_model_t *m, bool ovr_on[LTX_CRSF_CHANNELS],
+void ltx_mixer_special_fn(ltx_core_t *core, const ltx_model_t *m, uint16_t dt_ms, bool ovr_on[LTX_CRSF_CHANNELS],
                           int16_t ovr_val[LTX_CRSF_CHANNELS])
 {
     bool any_rf_active = false;
@@ -103,18 +213,34 @@ void ltx_mixer_special_fn(ltx_core_t *core, const ltx_model_t *m, bool ovr_on[LT
         const ltx_special_fn_t *sf = &m->special_fn[i];
         if (sf->func == LTX_SF_NONE) {
             core->sf_prev_active[i] = false;
+            core->sf_repeat_ms[i] = 0;
             continue;
         }
         bool active = ltx_eval_switch_cond(sf->sw, core);
         bool rising = active && !core->sf_prev_active[i];
         core->sf_prev_active[i] = active;
+        if (sf->func != LTX_SF_PLAY_BEEP) core->sf_repeat_ms[i] = 0;
         if (sf->func == LTX_SF_OVERRIDE_CH) {
             if (active && sf->param1 >= 0 && sf->param1 < LTX_CRSF_CHANNELS) {
                 ovr_on[sf->param1] = true;
                 ovr_val[sf->param1] = (int16_t)ltx_clamp_i32((int32_t)sf->param2 * 10, -1250, 1250);
             }
         } else if (sf->func == LTX_SF_PLAY_BEEP) {
-            if (rising) special_fn_beep(core, sf->param1);
+            if (!active) {
+                core->sf_repeat_ms[i] = 0;
+            } else if (rising) {
+                special_fn_beep(core, sf->param1);
+                core->sf_repeat_ms[i] = 0;
+            } else if (sf->param2 > 0) {
+                uint32_t period_ms = (uint32_t)sf->param2 * 1000U;
+                uint32_t acc = (uint32_t)core->sf_repeat_ms[i] + dt_ms;
+                if (acc >= period_ms) {
+                    special_fn_beep(core, sf->param1);
+                    core->sf_repeat_ms[i] = 0;
+                } else {
+                    core->sf_repeat_ms[i] = (uint16_t)acc;
+                }
+            }
         } else if (sf->func == LTX_SF_SET_RF_CTRL) {
             if (active) any_rf_active = true;
             if (rising) special_fn_rf_ctrl(core, sf->param1, true);

@@ -110,14 +110,24 @@ export function SpecialFnPage({ status, modelCfg, pushModelUpdate }: SpecialFnPa
                   )}
 
                   {sf.func === SF_PLAY_BEEP && (
-                    <select
-                      value={sf.param1 === 3 || sf.param1 === 4 ? sf.param1 : 1}
-                      onChange={(e) => update(idx, { ...sf, param1: +e.target.value })}
-                    >
-                      <option value={1}>1 beep</option>
-                      <option value={3}>2 beeps</option>
-                      <option value={4}>4 beeps</option>
-                    </select>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <select
+                        value={sf.param1 === 3 || sf.param1 === 4 ? sf.param1 : 1}
+                        onChange={(e) => update(idx, { ...sf, param1: +e.target.value })}
+                      >
+                        <option value={1}>1 beep</option>
+                        <option value={3}>2 beeps</option>
+                        <option value={4}>4 beeps</option>
+                      </select>
+                      <span style={{ fontSize: '0.88em', color: '#475569', fontWeight: 600 }}>Repeat</span>
+                      <NumberInput
+                        min={0}
+                        max={60}
+                        value={clamp(sf.param2, 0, 60)}
+                        onCommit={(parsed) => update(idx, { ...sf, param2: clamp(parsed, 0, 60) })}
+                      />
+                      <span style={{ fontSize: '0.88em', color: '#475569', fontWeight: 600 }}>s (0 = once)</span>
+                    </div>
                   )}
 
                   {sf.func === SF_SET_RF && (
@@ -152,8 +162,9 @@ export function SpecialFnPage({ status, modelCfg, pushModelUpdate }: SpecialFnPa
       </div>
 
       <div className="setting-note" style={{ marginTop: 12 }}>
-        Override Channel, RF Power and ELRS Finder stay active while the switch is on. Play Beep, Reset Trims and Radio
-        Action run once when the switch turns on. When RF Power turns off, the global RF setting comes back.
+        Override Channel, RF Power and ELRS Finder stay active while the switch is on. Play Beep runs when the switch
+        turns on and repeats every N seconds while active (0 = once). Reset Trims and Radio Action run once when the
+        switch turns on. When RF Power turns off, the global RF setting comes back.
       </div>
     </div>
   );

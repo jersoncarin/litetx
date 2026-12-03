@@ -56,14 +56,7 @@ static void enter_running_from_boot(ltx_core_t *core)
     core->btn_pwr_toggle_state = 0;
     ltx_rearm_buttons(core); /* the Power button is still held: must be released first */
     core->sw_prime = true;
-    memset(core->mix_slow_state, 0, sizeof(core->mix_slow_state));
-    memset(core->mix_slow_q, 0, sizeof(core->mix_slow_q));
-    memset(core->mix_prev_val, 0, sizeof(core->mix_prev_val));
-    memset(core->ch_mix_prev, 0, sizeof(core->ch_mix_prev));
-    memset(core->ls_state, 0, sizeof(core->ls_state));
-    memset(core->ls_sticky_prev_set, 0, sizeof(core->ls_sticky_prev_set));
-    memset(core->ls_sticky_prev_rst, 0, sizeof(core->ls_sticky_prev_rst));
-    memset(core->sf_prev_active, 0, sizeof(core->sf_prev_active));
+    ltx_mixer_reset(core);
 
     core->hal->gpio_write(LTX_PIN_PWR_HOLD, true);
     core->hal->usb_set_mode(core->usb_mode);

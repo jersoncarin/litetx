@@ -230,20 +230,21 @@ export interface LtxOutputCh {
   failsafePct: number;
 }
 
-/* C ltx_logical_sw_t (6 bytes, model offset 584) */
+/* C ltx_logical_sw_t (6 bytes, model offset 604) */
 export interface LtxLogicalSw {
   func: number; // 0 None, 1 a>x, 2 a<x, 3 |a|>x, 4 AND, 5 OR, 6 XOR, 7 Sticky
-  v1: number; // comparisons: source id | AND/OR/XOR/Sticky: switch condition (Sticky: set)
-  v2: number; // comparisons: threshold (-1000..1000 = -100..100 %, VBAT in mV) | switch condition (Sticky: reset)
+  v1: number; // comparisons: source id (incl. telemetry 41..58) | AND/OR/XOR/Sticky: switch condition
+  v2: number; // comparisons: threshold (raw units per source) | switch condition (Sticky: reset)
   andSw: number; // extra condition that must also be on (ignored by Sticky)
+  delayDs: number; // 0.1 s hold before turning on (0 = instant, ignored by Sticky)
 }
 
-/* C ltx_special_fn_t (6 bytes, model offset 632) */
+/* C ltx_special_fn_t (6 bytes, model offset 652) */
 export interface LtxSpecialFn {
   sw: number; // ltx_switch_cond_t
   func: number; // 0 None, 1 Override CH, 2 Play Beep, 3 RF Power, 4 Reset Trims, 5 ELRS Finder, 6 Radio Action
   param1: number; // Override: channel 0..15 | Beep: 1 single, 3 double, 4 alarm | RF: 0 off, 1 on
-  param2: number; // Override: value -125..125 %
+  param2: number; // Override: value -125..125 % | Beep: repeat interval 0..60 s (0 = once)
 }
 
 export interface LtxModelConfig {
@@ -598,6 +599,7 @@ export function unpackModelConfig(p: Uint8Array): LtxModelConfig {
       v1: raw[b + 1],
       v2: dv.getInt16(b + 2, true),
       andSw: raw[b + 4],
+      delayDs: raw[b + 5],
     });
   }
 
@@ -706,6 +708,7 @@ export function packModelConfig(m: LtxModelConfig): Uint8Array {
     buf[b + 1] = ls.v1;
     dv.setInt16(b + 2, ls.v2, true);
     buf[b + 4] = ls.andSw;
+    buf[b + 5] = ls.delayDs & 0xff;
   }
 
   for (let i = 0; i < LTX_MAX_SPECIAL_FN; i++) {

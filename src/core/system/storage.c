@@ -165,14 +165,7 @@ bool ltx_core_select_model(ltx_core_t *core, uint8_t model_idx)
         core->sw_state[i] = m->saved_sw_state[i];
     }
     core->sw_prime = true; /* level switches re-read, toggles need a fresh press */
-    memset(core->mix_slow_state, 0, sizeof(core->mix_slow_state));
-    memset(core->mix_slow_q, 0, sizeof(core->mix_slow_q));
-    memset(core->mix_prev_val, 0, sizeof(core->mix_prev_val));
-    memset(core->ch_mix_prev, 0, sizeof(core->ch_mix_prev));
-    memset(core->ls_state, 0, sizeof(core->ls_state));
-    memset(core->ls_sticky_prev_set, 0, sizeof(core->ls_sticky_prev_set));
-    memset(core->ls_sticky_prev_rst, 0, sizeof(core->ls_sticky_prev_rst));
-    memset(core->sf_prev_active, 0, sizeof(core->sf_prev_active));
+    ltx_mixer_reset(core);
 
     if (ltx_rf_state(core->power_state)) {
         ltx_restore_rf(core, m->crsf_model_id != prev_mid);

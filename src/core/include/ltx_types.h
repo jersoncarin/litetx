@@ -256,6 +256,26 @@ typedef enum {
     LTX_SRC_CH8,
     LTX_SRC_CH9,
     LTX_SRC_CH10,
+    LTX_SRC_MIX_COUNT,
+    /* Telemetry sensors (Logical Switches only; read live from core->telem) */
+    LTX_SRC_TLM_RSSI = LTX_SRC_MIX_COUNT, /* uplink RSSI, dBm */
+    LTX_SRC_TLM_LQ,                       /* uplink LQ, 0..100 % */
+    LTX_SRC_TLM_SNR,                      /* uplink SNR, dB */
+    LTX_SRC_TLM_TX_PWR,                   /* TX RF power, mW */
+    LTX_SRC_TLM_DL_RSSI,                  /* downlink RSSI, dBm */
+    LTX_SRC_TLM_DL_LQ,                    /* downlink LQ, 0..100 % */
+    LTX_SRC_TLM_RX_VBAT,                  /* craft battery, 0.1 V */
+    LTX_SRC_TLM_RX_CURR,                  /* craft current, 0.1 A */
+    LTX_SRC_TLM_RX_FUEL,                  /* capacity drawn, mAh (capped 32767) */
+    LTX_SRC_TLM_RX_BATT_PCT,              /* craft battery remaining, 0..100 % */
+    LTX_SRC_TLM_GPS_SATS,                 /* GPS satellites */
+    LTX_SRC_TLM_GPS_SPD,                  /* GPS ground speed, 0.1 km/h */
+    LTX_SRC_TLM_GPS_ALT,                  /* GPS altitude, m */
+    LTX_SRC_TLM_BARO_ALT,                 /* barometric altitude, 0.1 m */
+    LTX_SRC_TLM_VSPD,                     /* vertical speed, 0.1 m/s */
+    LTX_SRC_TLM_PITCH,                    /* pitch, deg (-180..180) */
+    LTX_SRC_TLM_ROLL,                     /* roll, deg (-180..180) */
+    LTX_SRC_TLM_YAW,                      /* yaw, deg (-180..180) */
     LTX_SRC_COUNT
 } ltx_source_t;
 
@@ -307,7 +327,7 @@ typedef enum {
 typedef enum {
     LTX_SF_NONE = 0,
     LTX_SF_OVERRIDE_CH, /* param1=ch, param2=value -125..125 % */
-    LTX_SF_PLAY_BEEP,   /* param1: 1=short, 2=midtone, 3=double, 4=alarm */
+    LTX_SF_PLAY_BEEP,   /* param1: 1=short, 2=midtone, 3=double, 4=alarm; param2: repeat_s (0=once, 1..60) */
     LTX_SF_SET_RF_CTRL, /* param1: 0=RF off, 1=RF on */
     LTX_SF_RESET_TRIMS,
     LTX_SF_ELRS_FINDER, /* ELRS Finder runs while the switch is on */

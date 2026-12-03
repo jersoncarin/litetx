@@ -1,5 +1,5 @@
 import { LtxModelConfig } from '../msp/litetxEngine';
-import { SOURCE_NAMES, SWITCH_COND_NAMES, SW_NOT_FLAG } from './constants';
+import { SOURCE_NAMES, SWITCH_COND_NAMES, SW_NOT_FLAG, TELEM_SOURCE_NAMES } from './constants';
 
 /* Source ids (C ltx_source_t) */
 const SRC_IN1 = 14;
@@ -27,15 +27,16 @@ function setUpLogicalSws(m: LtxModelConfig): Set<number> {
 }
 
 /* Filter source list to active inputs and configured logical switches; always keeps current value. */
-export function sourceOptions(m: LtxModelConfig, current: number, from = 1): PickerOption[] {
+export function sourceOptions(m: LtxModelConfig, current: number, from = 1, includeTelem = false): PickerOption[] {
   const inputs = usedInputs(m);
   const lss = setUpLogicalSws(m);
-  return SOURCE_NAMES.slice(from).filter((s) => {
+  const base = SOURCE_NAMES.slice(from).filter((s) => {
     if (s.id === current) return true;
     if (s.id >= SRC_IN1 && s.id <= SRC_IN8) return inputs.has(s.id - SRC_IN1);
     if (s.id >= SRC_LS1 && s.id <= SRC_LS8) return lss.has(s.id - SRC_LS1);
     return true;
   });
+  return includeTelem ? [...base, ...TELEM_SOURCE_NAMES] : base;
 }
 
 /* Label of a switch condition, "!" in front when inverted */

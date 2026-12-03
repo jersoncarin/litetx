@@ -173,7 +173,7 @@ typedef struct {
     bool cal_sampling;
     bool cal_commit_pending; /* M-button flow: commit as soon as centre sampling ends */
 
-    int16_t sources[LTX_SRC_COUNT];
+    int16_t sources[LTX_SRC_MIX_COUNT];
     int16_t mix_slow_state[LTX_MAX_MIXES];
     int16_t mix_prev_val[LTX_MAX_MIXES];
     int32_t mix_slow_q[LTX_MAX_MIXES];      /* slew state in 1/1000 RESX units */
@@ -182,7 +182,9 @@ typedef struct {
     bool ls_state[LTX_MAX_LOGICAL_SW];
     bool ls_sticky_prev_set[LTX_MAX_LOGICAL_SW];
     bool ls_sticky_prev_rst[LTX_MAX_LOGICAL_SW];
+    uint16_t ls_delay_ms[LTX_MAX_LOGICAL_SW];
     bool sf_prev_active[LTX_MAX_SPECIAL_FN];
+    uint16_t sf_repeat_ms[LTX_MAX_SPECIAL_FN];
     int16_t ch_pct_x10[LTX_CRSF_CHANNELS]; /* -1250..+1250 */
     uint16_t ch_pwm_us[LTX_CRSF_CHANNELS];
     uint16_t ch_crsf[LTX_CRSF_CHANNELS]; /* 11-bit CRSF */

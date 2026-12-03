@@ -42,6 +42,28 @@ export const SOURCE_NAMES: { id: number; label: string }[] = [
   { id: 40, label: 'CH10 (S1)' },
 ];
 
+/* Telemetry sensor sources (C ltx_source_t 41..58, Logical Switches only) */
+export const TELEM_SOURCE_NAMES: { id: number; label: string }[] = [
+  { id: 41, label: 'Link: RSSI' },
+  { id: 42, label: 'Link: LQ' },
+  { id: 43, label: 'Link: SNR' },
+  { id: 44, label: 'Link: TX Power' },
+  { id: 45, label: 'Link: DL RSSI' },
+  { id: 46, label: 'Link: DL LQ' },
+  { id: 47, label: 'Batt: Voltage (RxBt)' },
+  { id: 48, label: 'Batt: Current' },
+  { id: 49, label: 'Batt: Used (mAh)' },
+  { id: 50, label: 'Batt: Remaining %' },
+  { id: 51, label: 'GPS: Sats' },
+  { id: 52, label: 'GPS: Speed' },
+  { id: 53, label: 'GPS: Altitude' },
+  { id: 54, label: 'Baro: Altitude' },
+  { id: 55, label: 'Vario: Vertical Spd' },
+  { id: 56, label: 'Att: Pitch' },
+  { id: 57, label: 'Att: Roll' },
+  { id: 58, label: 'Att: Yaw' },
+];
+
 /* Switch conditions (C ltx_switch_cond_t). Lever states: 0 = up, 1 = middle, 2 = down (same names as the
  * Channels readout and Startup Warnings). SA / SD / SE: off / on. Bit 0x80 inverts (shown as "!"). */
 export const SW_NOT_FLAG = 0x80;

@@ -22,11 +22,13 @@ Switch behavior is configured **per model**:
 
 Create up to **8 virtual switches (`L1` – `L8`)** that can be used anywhere a normal switch or source is accepted:
 
-- **Comparisons (`a > x`, `a < x`, `|a| > x`):** Compare any source (stick, channel, input, or **`VBAT`** in millivolts) against a threshold.
-  - *Example:* Set `L1` to `a < x`, `V1 = VBAT`, `V2 = 7200` to trigger a custom Special Function alert whenever the radio battery drops below `7.20 V`.
+- **Comparisons (`a > x`, `a < x`, `|a| > x`):** Compare any stick, channel, input, radio battery (**`VBAT`**), or live **ELRS telemetry sensor** (`Link: RSSI / LQ / SNR / TX Power / DL RSSI / DL LQ`, `Batt: Voltage (RxBt) / Current / Used (mAh) / Remaining %`, `GPS: Sats / Speed / Altitude`, `Baro: Altitude`, `Vario: Vertical Spd`, `Att: Pitch / Roll / Yaw`) against a threshold.
+  - Telemetry comparisons stay **off** automatically while the receiver is disconnected or that sensor has not been received yet, so they will not false-alarm when your model is unplugged.
+  - *Example (craft low-battery alarm):* Set `L1` to `a < x`, `V1 = Batt: Voltage (RxBt)`, `V2 = 14.0 V`, **Delay** = `2.0 s`, then pair `L1` with a **Play Beep** Special Function set to **Repeat** every `5 s`.
 - **Logic (`AND`, `OR`, `XOR`):** Combine two switches (including inverted `!` switches).
 - **Sticky:** Turns ON when `V1` activates and stays ON until `V2` activates.
 - **AND Switch:** Optional extra switch condition that must also be active.
+- **Delay (`0.0 – 25.5 s`):** Optional hold time the condition must stay true before the switch turns ON (useful for ignoring brief throttle-punch voltage sags).
 
 ## Special Functions (`Switches → Special Functions`)
 
@@ -35,7 +37,7 @@ Assign up to **8 switch-triggered actions (`SF1` – `SF8`)** per model:
 | Function | Behavior |
 |---|---|
 | **Override Channel** | Forces `CH1–CH16` to a fixed percentage while the switch is active (great for a throttle cut). |
-| **Play Beep** | Plays 1, 2, or 4 beeps when the switch turns on. |
+| **Play Beep** | Plays 1, 2, or 4 beeps when the switch turns on, with an optional **Repeat** interval (`1–60 s`, or `0` for once) while the switch stays active. |
 | **RF Power** | Forces internal RF Off or On while the switch is active (restores global RF setting when turned off). |
 | **Reset Trims** | Zeroes all 4 trims of the active model when triggered. |
 | **ELRS Finder** | Runs the lost-model ELRS Finder while the switch is active. |

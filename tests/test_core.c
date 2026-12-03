@@ -2545,6 +2545,114 @@ static void t_elrs_v4(void)
     rf_mute = 0;
 }
 
+/* Telemetry Logical Switch sources, LS Delay, and Special Function Play Beep repeat */
+static void t_telem_logic(void)
+{
+    g_id = "TLM_LS";
+    world(true);
+    power_on(false);
+    step(300);
+    rf_mute = 1;
+    C->telem.connected = 0;
+    C->telem.seen_mask = 0;
+    C->telem.rx_vbat_mv = 0;
+
+    ltx_model_t *m = AM();
+    /* L1: RxBt < 14.0 V (140 in 0.1 V), Delay 1.0 s (10 ds) */
+    m->logical_sw[0] = (ltx_logical_sw_t){ LTX_LS_A_LT_X, LTX_SRC_TLM_RX_VBAT, 140, LTX_SW_ALWAYS, 10 };
+    /* L2: |Pitch| > 45 deg */
+    m->logical_sw[1] = (ltx_logical_sw_t){ LTX_LS_ABS_A_GT_X, LTX_SRC_TLM_PITCH, 45, LTX_SW_ALWAYS, 0 };
+    /* L3: DL LQ < 70 % */
+    m->logical_sw[2] = (ltx_logical_sw_t){ LTX_LS_A_LT_X, LTX_SRC_TLM_DL_LQ, 70, LTX_SW_ALWAYS, 0 };
+    /* L4: RSSI < -90 dBm */
+    m->logical_sw[3] = (ltx_logical_sw_t){ LTX_LS_A_LT_X, LTX_SRC_TLM_RSSI, -90, LTX_SW_ALWAYS, 0 };
+    /* SF1: L1 -> Play Beep (1 beep), Repeat every 2 s */
+    m->special_fn[0] = (ltx_special_fn_t){ LTX_SW_LS1, LTX_SF_PLAY_BEEP, 1, 2 };
+
+    /* Disconnected: all telemetry LS must stay false even though raw values are 0 */
+    step(1500);
+    CHECK(!C->ls_state[0] && !C->ls_state[1] && !C->ls_state[2] && !C->ls_state[3],
+          "disconnected telem triggered LS: %d %d %d %d", C->ls_state[0], C->ls_state[1], C->ls_state[2],
+          C->ls_state[3]);
+
+    /* Connected with LINK only: BATT and ATTITUDE still unseen, LINK works */
+    uint8_t ls_bad[14] = { 0xEA, 12, 0x14, 95, 95, 80, 5, 0, 3, 3, 92, 60, 4 };
+    crsf_fin(ls_bad, 14);
+    ltx_crsf_parse_frame(C, ls_bad, 14);
+    step(50);
+    CHECK(!C->ls_state[0] && !C->ls_state[1] && C->ls_state[2] && C->ls_state[3], "link-only LS state: %d %d %d %d",
+          C->ls_state[0], C->ls_state[1], C->ls_state[2], C->ls_state[3]);
+
+    /* Attitude: -60 deg (-1.0472 rad = -10472) -> |a| > 45 true; +30 deg (+5236) -> false */
+    uint8_t att1[10] = { 0xEA, 8, 0x1E, 0xD7, 0x18, 0, 0, 0, 0 }; /* -10472 = 0xD718 */
+    crsf_fin(att1, 10);
+    ltx_crsf_parse_frame(C, att1, 10);
+    step(20);
+    CHECK(C->ls_state[1], "pitch -60 deg should trigger |a|>45");
+    uint8_t att2[10] = { 0xEA, 8, 0x1E, 0x14, 0x74, 0, 0, 0, 0 }; /* +5236 = 0x1474 */
+    crsf_fin(att2, 10);
+    ltx_crsf_parse_frame(C, att2, 10);
+    step(20);
+    CHECK(!C->ls_state[1], "pitch +30 deg should not trigger |a|>45");
+
+    /* Battery low (13.5 V = 135 dV): must wait 1.0 s delay; sag < 1 s cancels */
+    uint8_t bat_lo[12] = { 0xEA, 10, 0x08, 0, 135, 0, 0, 0, 0, 0, 20 };
+    crsf_fin(bat_lo, 12);
+    uint8_t bat_ok[12] = { 0xEA, 10, 0x08, 0, 150, 0, 0, 0, 0, 0, 60 };
+    crsf_fin(bat_ok, 12);
+    ltx_crsf_parse_frame(C, ls_bad, 14);
+    ltx_crsf_parse_frame(C, bat_lo, 12);
+    step(600);
+    CHECK(!C->ls_state[0], "L1 fired before 1.0 s delay");
+    ltx_crsf_parse_frame(C, ls_bad, 14);
+    ltx_crsf_parse_frame(C, bat_ok, 12);
+    step(100);
+    ltx_crsf_parse_frame(C, ls_bad, 14);
+    ltx_crsf_parse_frame(C, bat_lo, 12);
+    step(600);
+    CHECK(!C->ls_state[0], "L1 delay did not reset on recovery");
+
+    /* Keep link fresh and hold low battery past 1.0 s: L1 turns on and SF1 beeps, then repeats every 2 s */
+    C->store.global.buzzer.link_tone_beep = 0;
+    ltx_crsf_parse_frame(C, ls_bad, 14);
+    uint32_t b0 = VH->buzzer_tone_seq;
+    step(450); /* 600 + 450 = 1050 ms -> L1 activates, rising-edge beep fires */
+    CHECK(C->ls_state[0] && VH->buzzer_tone_seq == b0 + 1U, "L1 delay activation: state %d beeps %u", C->ls_state[0],
+          (unsigned)(VH->buzzer_tone_seq - b0));
+    ltx_crsf_parse_frame(C, ls_bad, 14);
+    step(800);
+    ltx_crsf_parse_frame(C, ls_bad, 14);
+    step(700);
+    CHECK(VH->buzzer_tone_seq == b0 + 1U, "SF1 repeated too early: %u", (unsigned)(VH->buzzer_tone_seq - b0));
+    ltx_crsf_parse_frame(C, ls_bad, 14);
+    step(600); /* 2100 ms since rising -> 2nd beep */
+    CHECK(VH->buzzer_tone_seq == b0 + 2U, "SF1 did not repeat at 2 s: %u", (unsigned)(VH->buzzer_tone_seq - b0));
+    ltx_crsf_parse_frame(C, ls_bad, 14);
+    step(900);
+    ltx_crsf_parse_frame(C, ls_bad, 14);
+    step(900);
+    ltx_crsf_parse_frame(C, ls_bad, 14);
+    step(300); /* 3rd beep */
+    CHECK(VH->buzzer_tone_seq == b0 + 3U, "SF1 did not repeat at 4 s: %u", (unsigned)(VH->buzzer_tone_seq - b0));
+
+    /* Disconnect clears all telemetry LS and stops repeats */
+    C->telem.connected = 0;
+    step(2500);
+    CHECK(!C->ls_state[0] && !C->ls_state[2] && !C->ls_state[3] && VH->buzzer_tone_seq == b0 + 3U,
+          "disconnect did not stop telemetry LS/SF: states %d %d %d beeps %u", C->ls_state[0], C->ls_state[2],
+          C->ls_state[3], (unsigned)(VH->buzzer_tone_seq - b0));
+
+    /* Validation: telemetry source allowed in LS, rejected in mixes/inputs; SF beep repeat clamped 0..60 */
+    ltx_model_t mv = *m;
+    CHECK(ltx_model_is_valid(&mv), "model with telemetry LS should be valid");
+    mv.mixes[0].src = LTX_SRC_TLM_RX_VBAT;
+    CHECK(!ltx_model_is_valid(&mv), "telemetry source in mix must be rejected");
+    mv = *m;
+    mv.special_fn[0].param2 = 120;
+    CHECK(!ltx_model_is_valid(&mv), "SF beep repeat > 60 must fail validation");
+    rf_mute = 0;
+}
+
 int main(int argc, char **argv)
 {
     (void)argc;
@@ -2583,6 +2691,7 @@ int main(int argc, char **argv)
     t_curves8();
     t_btn_pt_dfu();
     t_elrs_v4();
+    t_telem_logic();
     printf("RESULT: %d pass, %d fail\n", g_pass, g_fail);
     free(C);
     return g_fail ? 1 : 0;

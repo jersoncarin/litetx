@@ -111,9 +111,10 @@ void ltx_calibration_tick(ltx_core_t *core);
 int16_t ltx_shape_signal(int16_t val, int8_t expo, uint8_t curve_idx, const ltx_model_t *m);
 int16_t ltx_apply_slew(ltx_core_t *core, int idx, int32_t target, uint8_t up_01s, uint8_t dn_01s, uint16_t dt_ms);
 bool ltx_eval_switch_cond(uint8_t sw_code, const ltx_core_t *core);
+void ltx_mixer_reset(ltx_core_t *core);
 void ltx_mixer_sources(ltx_core_t *core, const ltx_model_t *m);
-void ltx_mixer_logical_switches(ltx_core_t *core, const ltx_model_t *m);
-void ltx_mixer_special_fn(ltx_core_t *core, const ltx_model_t *m, bool ovr_on[LTX_CRSF_CHANNELS],
+void ltx_mixer_logical_switches(ltx_core_t *core, const ltx_model_t *m, uint16_t dt_ms);
+void ltx_mixer_special_fn(ltx_core_t *core, const ltx_model_t *m, uint16_t dt_ms, bool ovr_on[LTX_CRSF_CHANNELS],
                           int16_t ovr_val[LTX_CRSF_CHANNELS]);
 void ltx_mixer_outputs(ltx_core_t *core, const ltx_model_t *m, const int32_t chans[LTX_CRSF_CHANNELS],
                        const bool ovr_on[LTX_CRSF_CHANNELS], const int16_t ovr_val[LTX_CRSF_CHANNELS]);

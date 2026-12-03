@@ -20,7 +20,7 @@ static void mixer_inputs(ltx_core_t *core, const ltx_model_t *m)
             continue;
         }
         if (!ltx_eval_switch_cond(in->sw, core)) continue;
-        int32_t v = (in->src < LTX_SRC_COUNT) ? core->sources[in->src] : 0;
+        int32_t v = (in->src < LTX_SRC_MIX_COUNT) ? core->sources[in->src] : 0;
         v = ltx_shape_signal((int16_t)v, in->expo, in->curve_idx, m);
         v = (v * in->weight) / 100 + ((int32_t)in->offset * 10);
         /* trim follows the source stick, not the destination slot */
@@ -44,7 +44,7 @@ static void mixer_lines(ltx_core_t *core, const ltx_model_t *m, uint16_t dt_ms, 
         bool has_slow = (mx->slow_up != 0 || mx->slow_down != 0);
         int32_t target;
         if (active) {
-            int32_t v = (mx->src < LTX_SRC_COUNT) ? core->sources[mx->src] : 0;
+            int32_t v = (mx->src < LTX_SRC_MIX_COUNT) ? core->sources[mx->src] : 0;
             v = ltx_shape_signal((int16_t)v, mx->expo, mx->curve_idx, m);
             v = (v * mx->weight) / 100 + ((int32_t)mx->offset * 10);
             target = ltx_clamp_i32(v, -1250, 1250);
@@ -82,6 +82,20 @@ static void mixer_lines(ltx_core_t *core, const ltx_model_t *m, uint16_t dt_ms, 
     }
 }
 
+void ltx_mixer_reset(ltx_core_t *core)
+{
+    memset(core->mix_slow_state, 0, sizeof(core->mix_slow_state));
+    memset(core->mix_slow_q, 0, sizeof(core->mix_slow_q));
+    memset(core->mix_prev_val, 0, sizeof(core->mix_prev_val));
+    memset(core->ch_mix_prev, 0, sizeof(core->ch_mix_prev));
+    memset(core->ls_state, 0, sizeof(core->ls_state));
+    memset(core->ls_sticky_prev_set, 0, sizeof(core->ls_sticky_prev_set));
+    memset(core->ls_sticky_prev_rst, 0, sizeof(core->ls_sticky_prev_rst));
+    memset(core->ls_delay_ms, 0, sizeof(core->ls_delay_ms));
+    memset(core->sf_prev_active, 0, sizeof(core->sf_prev_active));
+    memset(core->sf_repeat_ms, 0, sizeof(core->sf_repeat_ms));
+}
+
 void ltx_run_mixer(ltx_core_t *core, uint16_t dt_ms)
 {
     const ltx_model_t *m = &core->store.models[core->store.global.active_model_idx];
@@ -91,7 +105,7 @@ void ltx_run_mixer(ltx_core_t *core, uint16_t dt_ms)
     /* Inputs run twice so they may use logical switches evaluated in between */
     for (int pass = 0; pass < 2; pass++) {
         mixer_inputs(core, m);
-        if (pass == 0) ltx_mixer_logical_switches(core, m);
+        if (pass == 0) ltx_mixer_logical_switches(core, m, dt_ms);
     }
 
     int32_t chans[LTX_CRSF_CHANNELS] = { 0 };
@@ -99,7 +113,7 @@ void ltx_run_mixer(ltx_core_t *core, uint16_t dt_ms)
 
     bool ovr_on[LTX_CRSF_CHANNELS] = { false };
     int16_t ovr_val[LTX_CRSF_CHANNELS] = { 0 };
-    ltx_mixer_special_fn(core, m, ovr_on, ovr_val);
+    ltx_mixer_special_fn(core, m, dt_ms, ovr_on, ovr_val);
 
     ltx_mixer_outputs(core, m, chans, ovr_on, ovr_val);
 }

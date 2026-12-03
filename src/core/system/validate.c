@@ -151,11 +151,11 @@ static bool sanitize_mixer_lines(ltx_model_t *m, bool fix)
     bool ch = false;
     for (int i = 0; i < LTX_MAX_INPUTS; i++) {
         ltx_input_t *in = &m->inputs[i];
-        if (in->src != LTX_SRC_NONE && (in->src >= LTX_SRC_COUNT || in->dest_input >= 8U || !sw_code_ok(in->sw))) {
+        if (in->src != LTX_SRC_NONE && (in->src >= LTX_SRC_MIX_COUNT || in->dest_input >= 8U || !sw_code_ok(in->sw))) {
             ch = true;
             if (fix) in->src = LTX_SRC_NONE;
         }
-        FIX_DEF(in->src, 0, LTX_SRC_COUNT - 1, LTX_SRC_NONE);
+        FIX_DEF(in->src, 0, LTX_SRC_MIX_COUNT - 1, LTX_SRC_NONE);
         FIX_CLAMP(in->weight, -100, 100, int8_t);
         FIX_CLAMP(in->offset, -100, 100, int8_t);
         FIX_CLAMP(in->expo, -100, 100, int8_t);
@@ -165,11 +165,11 @@ static bool sanitize_mixer_lines(ltx_model_t *m, bool fix)
     for (int i = 0; i < LTX_MAX_MIXES; i++) {
         ltx_mix_t *mx = &m->mixes[i];
         if (mx->src != LTX_SRC_NONE &&
-            (mx->src >= LTX_SRC_COUNT || mx->dest_ch >= LTX_CRSF_CHANNELS || !sw_code_ok(mx->sw))) {
+            (mx->src >= LTX_SRC_MIX_COUNT || mx->dest_ch >= LTX_CRSF_CHANNELS || !sw_code_ok(mx->sw))) {
             ch = true;
             if (fix) mx->src = LTX_SRC_NONE;
         }
-        FIX_DEF(mx->src, 0, LTX_SRC_COUNT - 1, LTX_SRC_NONE);
+        FIX_DEF(mx->src, 0, LTX_SRC_MIX_COUNT - 1, LTX_SRC_NONE);
         FIX_CLAMP(mx->weight, -125, 125, int8_t);
         FIX_CLAMP(mx->offset, -100, 100, int8_t);
         FIX_CLAMP(mx->expo, -100, 100, int8_t);
@@ -217,6 +217,7 @@ static bool sanitize_logic(ltx_model_t *m, bool fix)
             FIX_CLAMP(sf->param2, -125, 125, int16_t);
         } else if (!bad && sf->func == LTX_SF_PLAY_BEEP) {
             FIX_CLAMP(sf->param1, 1, 4, int16_t);
+            FIX_CLAMP(sf->param2, 0, 60, int16_t);
         } else if (!bad && sf->func == LTX_SF_SET_RF_CTRL) {
             bad = ltx_out_of(sf->param1, 0, 1);
         } else if (!bad && sf->func == LTX_SF_RUN_ACTION) {
