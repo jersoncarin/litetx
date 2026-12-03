@@ -138,6 +138,14 @@ static bool read_ls_source(const ltx_core_t *core, uint8_t src, int16_t *out)
     return true;
 }
 
+static bool ls_approx_eq(uint8_t src, int16_t a, int16_t x)
+{
+    int32_t diff = (int32_t)a - (int32_t)x;
+    if (diff < 0) diff = -diff;
+    int32_t tol = (src >= LTX_SRC_MIX_COUNT) ? 0 : (src == LTX_SRC_VBAT_MV ? 50 : 10);
+    return diff <= tol;
+}
+
 void ltx_mixer_logical_switches(ltx_core_t *core, const ltx_model_t *m, uint16_t dt_ms)
 {
     for (int i = 0; i < LTX_MAX_LOGICAL_SW; i++) {
@@ -148,6 +156,8 @@ void ltx_mixer_logical_switches(ltx_core_t *core, const ltx_model_t *m, uint16_t
         case LTX_LS_A_GT_X:     res = read_ls_source(core, ls->v1, &a) && (a > ls->v2); break;
         case LTX_LS_A_LT_X:     res = read_ls_source(core, ls->v1, &a) && (a < ls->v2); break;
         case LTX_LS_ABS_A_GT_X: res = read_ls_source(core, ls->v1, &a) && ((a < 0 ? -a : a) > ls->v2); break;
+        case LTX_LS_A_EQ_X:     res = read_ls_source(core, ls->v1, &a) && ls_approx_eq(ls->v1, a, ls->v2); break;
+        case LTX_LS_A_NEQ_X:    res = read_ls_source(core, ls->v1, &a) && !ls_approx_eq(ls->v1, a, ls->v2); break;
         case LTX_LS_AND: res = ltx_eval_switch_cond(ls->v1, core) && ltx_eval_switch_cond((uint8_t)ls->v2, core); break;
         case LTX_LS_OR:  res = ltx_eval_switch_cond(ls->v1, core) || ltx_eval_switch_cond((uint8_t)ls->v2, core); break;
         case LTX_LS_XOR: res = ltx_eval_switch_cond(ls->v1, core) != ltx_eval_switch_cond((uint8_t)ls->v2, core); break;

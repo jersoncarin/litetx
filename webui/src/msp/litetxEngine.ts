@@ -232,7 +232,7 @@ export interface LtxOutputCh {
 
 /* C ltx_logical_sw_t (6 bytes, model offset 604) */
 export interface LtxLogicalSw {
-  func: number; // 0 None, 1 a>x, 2 a<x, 3 |a|>x, 4 AND, 5 OR, 6 XOR, 7 Sticky
+  func: number; // 0 None, 1 a>x, 2 a<x, 3 |a|>x, 4 AND, 5 OR, 6 XOR, 7 Sticky, 8 a~x, 9 a!~x
   v1: number; // comparisons: source id (incl. telemetry 41..58) | AND/OR/XOR/Sticky: switch condition
   v2: number; // comparisons: threshold (raw units per source) | switch condition (Sticky: reset)
   andSw: number; // extra condition that must also be on (ignored by Sticky)

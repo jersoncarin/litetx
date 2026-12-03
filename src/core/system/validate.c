@@ -196,11 +196,12 @@ static bool sanitize_logic(ltx_model_t *m, bool fix)
     for (int i = 0; i < LTX_MAX_LOGICAL_SW; i++) {
         ltx_logical_sw_t *ls = &m->logical_sw[i];
         bool bad = false;
-        if (ls->func > LTX_LS_STICKY) {
+        if (ls->func > LTX_LS_A_NEQ_X) {
             bad = true;
-        } else if (ls->func >= LTX_LS_A_GT_X && ls->func <= LTX_LS_ABS_A_GT_X) {
+        } else if ((ls->func >= LTX_LS_A_GT_X && ls->func <= LTX_LS_ABS_A_GT_X) || ls->func == LTX_LS_A_EQ_X ||
+                   ls->func == LTX_LS_A_NEQ_X) {
             bad = (ls->v1 >= LTX_SRC_COUNT);
-        } else if (ls->func >= LTX_LS_AND) {
+        } else if (ls->func >= LTX_LS_AND && ls->func <= LTX_LS_STICKY) {
             bad = !sw_code_ok(ls->v1) || ltx_out_of(ls->v2, 0, 255) || !sw_code_ok((uint8_t)ls->v2);
         }
         if (ls->func != LTX_LS_NONE && !sw_code_ok(ls->and_sw)) bad = true;

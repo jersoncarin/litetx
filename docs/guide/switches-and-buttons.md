@@ -22,7 +22,8 @@ Switch behavior is configured **per model**:
 
 Create up to **8 virtual switches (`L1` – `L8`)** that can be used anywhere a normal switch or source is accepted:
 
-- **Comparisons (`a > x`, `a < x`, `|a| > x`):** Compare any stick, channel, input, radio battery (**`VBAT`**), or live **ELRS telemetry sensor** (`Link: RSSI / LQ / SNR / TX Power / DL RSSI / DL LQ`, `Batt: Voltage (RxBt) / Current / Used (mAh) / Remaining %`, `GPS: Sats / Speed / Altitude`, `Baro: Altitude`, `Vario: Vertical Spd`, `Att: Pitch / Roll / Yaw`) against a threshold.
+- **Comparisons (`a > x`, `a < x`, `|a| > x`, `a ~ x`, `a !~ x`):** Compare any stick, channel, input, radio battery (**`VBAT`**), or live **ELRS telemetry sensor** (`Link: RSSI / LQ / SNR / TX Power / DL RSSI / DL LQ`, `Batt: Voltage (RxBt) / Current / Used (mAh) / Remaining %`, `GPS: Sats / Speed / Altitude`, `Baro: Altitude`, `Vario: Vertical Spd`, `Att: Pitch / Roll / Yaw`) against a threshold.
+  - `a ~ x` / `a !~ x` match within `±1 %` on sticks/channels, `±50 mV` on `VBAT`, and exact value on telemetry sensors.
   - Telemetry comparisons stay **off** automatically while the receiver is disconnected or that sensor has not been received yet, so they will not false-alarm when your model is unplugged.
   - *Example (craft low-battery alarm):* Set `L1` to `a < x`, `V1 = Batt: Voltage (RxBt)`, `V2 = 14.0 V`, **Delay** = `2.0 s`, then pair `L1` with a **Play Beep** Special Function set to **Repeat** every `5 s`.
 - **Logic (`AND`, `OR`, `XOR`):** Combine two switches (including inverted `!` switches).

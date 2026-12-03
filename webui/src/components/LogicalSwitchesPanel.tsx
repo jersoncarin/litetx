@@ -18,6 +18,8 @@ const LS_A_LT_X = 2;
 const LS_ABS_A_GT_X = 3;
 const LS_AND = 4;
 const LS_STICKY = 7;
+const LS_A_EQ_X = 8;
+const LS_A_NEQ_X = 9;
 const SRC_THR = 3;
 
 interface SrcFmt {
@@ -60,13 +62,16 @@ const LS_FUNC_NAMES: { id: number; label: string }[] = [
   { id: LS_A_GT_X, label: 'a > x' },
   { id: LS_A_LT_X, label: 'a < x' },
   { id: LS_ABS_A_GT_X, label: '|a| > x' },
+  { id: LS_A_EQ_X, label: 'a ~ x' },
+  { id: LS_A_NEQ_X, label: 'a !~ x' },
   { id: LS_AND, label: 'AND' },
   { id: 5, label: 'OR' },
   { id: 6, label: 'XOR' },
   { id: LS_STICKY, label: 'Sticky' },
 ];
 
-const isCompare = (func: number) => func >= LS_A_GT_X && func <= LS_ABS_A_GT_X;
+const isCompare = (func: number) =>
+  (func >= LS_A_GT_X && func <= LS_ABS_A_GT_X) || func === LS_A_EQ_X || func === LS_A_NEQ_X;
 
 /* Sensible starting values when the function changes between the two families */
 function withFunc(ls: LtxLogicalSw, func: number): LtxLogicalSw {
@@ -194,10 +199,10 @@ export function LogicalSwitchesPanel({ status, modelCfg, pushModelUpdate }: Logi
         </table>
       </div>
       <div className="setting-note" style={{ marginTop: 12 }}>
-        a &gt; x / a &lt; x / |a| &gt; x: on when source V1 passes value V2 (telemetry sensors stay off while
-        disconnected or unseen). AND / OR / XOR combine switches V1 and V2. Sticky turns on when V1 turns on and stays
-        on until V2 turns on. AND Switch (optional) must also be on, and Delay holds the condition true before the
-        switch turns on.
+        a &gt; x / a &lt; x / |a| &gt; x / a ~ x / a !~ x: compare source V1 against V2 (~ matches within ±1% on sticks,
+        ±50 mV on VBAT, exact on telemetry; telemetry stays off while disconnected or unseen). AND / OR / XOR combine
+        switches V1 and V2. Sticky turns on when V1 turns on and stays on until V2 turns on. AND Switch (optional) must
+        also be on, and Delay holds the condition true before the switch turns on.
       </div>
     </div>
   );

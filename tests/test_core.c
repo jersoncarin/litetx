@@ -2642,6 +2642,26 @@ static void t_telem_logic(void)
           "disconnect did not stop telemetry LS/SF: states %d %d %d beeps %u", C->ls_state[0], C->ls_state[2],
           C->ls_state[3], (unsigned)(VH->buzzer_tone_seq - b0));
 
+    /* a ~ x and a !~ x: exact on telemetry (false when disconnected), +-1% on sticks, +-50 mV on VBAT */
+    m->logical_sw[4] = (ltx_logical_sw_t){ LTX_LS_A_EQ_X, LTX_SRC_TLM_TX_PWR, 100, LTX_SW_ALWAYS, 0 };
+    m->logical_sw[5] = (ltx_logical_sw_t){ LTX_LS_A_NEQ_X, LTX_SRC_TLM_TX_PWR, 25, LTX_SW_ALWAYS, 0 };
+    m->logical_sw[6] = (ltx_logical_sw_t){ LTX_LS_A_EQ_X, LTX_SRC_AIL, 0, LTX_SW_ALWAYS, 0 };
+    m->logical_sw[7] = (ltx_logical_sw_t){ LTX_LS_A_NEQ_X, LTX_SRC_AIL, 0, LTX_SW_ALWAYS, 0 };
+    step(20);
+    /* Still disconnected: telemetry ~ and !~ must both be false; AIL centered -> L7 true, L8 false */
+    CHECK(!C->ls_state[4] && !C->ls_state[5] && C->ls_state[6] && !C->ls_state[7],
+          "approx eq disconnected/stick: %d %d %d %d", C->ls_state[4], C->ls_state[5], C->ls_state[6], C->ls_state[7]);
+    /* Connected with TX power = 100 mW (pwr_lut[3]): L5 (==100) true, L6 (!=25) true */
+    ltx_crsf_parse_frame(C, ls_bad, 14);
+    step(20);
+    CHECK(C->ls_state[4] && C->ls_state[5], "telem ~ / !~ connected: %d %d", C->ls_state[4], C->ls_state[5]);
+    /* TX power = 25 mW (pwr_lut[2]): L5 (==100) false, L6 (!=25) false */
+    uint8_t ls_25mw[14] = { 0xEA, 12, 0x14, 70, 70, 100, 9, 0, 3, 2, 70, 100, 9 };
+    crsf_fin(ls_25mw, 14);
+    ltx_crsf_parse_frame(C, ls_25mw, 14);
+    step(20);
+    CHECK(!C->ls_state[4] && !C->ls_state[5], "telem ~ / !~ at 25 mW: %d %d", C->ls_state[4], C->ls_state[5]);
+
     /* Validation: telemetry source allowed in LS, rejected in mixes/inputs; SF beep repeat clamped 0..60 */
     ltx_model_t mv = *m;
     CHECK(ltx_model_is_valid(&mv), "model with telemetry LS should be valid");

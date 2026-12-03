@@ -321,7 +321,9 @@ typedef enum {
     LTX_LS_AND,
     LTX_LS_OR,
     LTX_LS_XOR,
-    LTX_LS_STICKY
+    LTX_LS_STICKY,
+    LTX_LS_A_EQ_X, /* a ~ x: +-1 % on sticks/channels, +-50 mV on VBAT, exact on telemetry */
+    LTX_LS_A_NEQ_X /* a !~ x */
 } ltx_ls_func_t;
 
 typedef enum {
