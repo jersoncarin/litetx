@@ -36,6 +36,12 @@ Every setting you change in the WebUI is sent to the radio **immediately** so yo
 - A clean **Power Off** also saves any pending changes automatically.
 - Pulling the battery without saving loses unsaved RAM changes.
 
+## Guided Walkthrough
+
+The first time the WebUI connects to the radio, it starts a short walkthrough of every page. Use **Next** and **Back** to move through the steps, or **Skip walkthrough** to close it. The walkthrough only runs while the radio is connected.
+
+To open it again later, click **Walkthrough** in the radio header next to **Save changes**.
+
 ## Reading the LEDs
 
 The T8L has **4 main bar LEDs** and **2 trim LEDs** (left / right stick):
