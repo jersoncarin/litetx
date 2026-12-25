@@ -6,10 +6,18 @@ interface RadioHeaderProps {
   fwVersion?: string;
   handleSaveFlash: () => void;
   handleDisconnect: (reason?: string) => Promise<void>;
+  onStartWalkthrough: () => void;
 }
 
 /* Compact radio status header (always includes Disconnect) */
-export function RadioHeader({ status, modelCfg, fwVersion, handleSaveFlash, handleDisconnect }: RadioHeaderProps) {
+export function RadioHeader({
+  status,
+  modelCfg,
+  fwVersion,
+  handleSaveFlash,
+  handleDisconnect,
+  onStartWalkthrough,
+}: RadioHeaderProps) {
   const beepLabel = status ? beepReasonLabel(status.lastBeepReason) : '';
   const beepingNow = !!status && status.buzzerFreqHz > 0;
   const resetCode = status?.resetReason ?? 0;
@@ -56,6 +64,9 @@ export function RadioHeader({ status, modelCfg, fwVersion, handleSaveFlash, hand
       </div>
 
       <div className="etx-actions">
+        <button className="small-btn ghost" onClick={onStartWalkthrough} title="Open the guided walkthrough">
+          Walkthrough
+        </button>
         <button className="small-btn" disabled={!status.ramStateDirty} onClick={handleSaveFlash}>
           Save changes
         </button>

@@ -2441,3 +2441,100 @@ select.ltx-auto-listen {
 .telem-copy-btn:hover {
   background: #eaf1ff;
 }
+
+/* Guided walkthrough overlay */
+.walkthrough-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+}
+
+.walkthrough-dim {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 12, 28, 0.68);
+}
+
+.walkthrough-spotlight {
+  position: fixed;
+  border-radius: 12px;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 9999px rgba(8, 12, 28, 0.68),
+    0 0 0 2px #7aa2ff,
+    0 0 26px 6px rgba(122, 162, 255, 0.55);
+  transition:
+    left 140ms ease,
+    top 140ms ease,
+    width 140ms ease,
+    height 140ms ease;
+}
+
+.walkthrough-card {
+  position: fixed;
+  width: min(390px, calc(100vw - 20px));
+  overflow-y: auto;
+  background: #fff;
+  color: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 14px;
+  padding: 16px 18px 14px;
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.45);
+  outline: none;
+}
+
+.walkthrough-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.walkthrough-step {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #3358e0;
+}
+
+.walkthrough-skip {
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.walkthrough-title {
+  margin: 6px 0 8px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.walkthrough-body {
+  color: #334155;
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.walkthrough-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.walkthrough-hint {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.walkthrough-next {
+  margin-left: auto;
+}

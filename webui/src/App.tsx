@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRadio } from './hooks/useRadio';
 import { DeviceInfoBar } from './components/DeviceInfoBar';
 import { ConnectCard } from './components/ConnectCard';
@@ -23,6 +24,8 @@ import { StartupWarningsPanel } from './components/StartupWarningsPanel';
 import { LogicalSwitchesPanel } from './components/LogicalSwitchesPanel';
 import { FinderPanel } from './components/FinderPanel';
 import { FirmwareFlasher } from './components/FirmwareFlasher';
+import { Walkthrough } from './components/Walkthrough';
+import { markWalkthroughSeen, walkthroughSeen } from './walkthroughSteps';
 
 export function App() {
   const {
@@ -68,6 +71,29 @@ export function App() {
   const [selectedCurve, setSelectedCurve] = useState<number>(0);
   const [flasherOpen, setFlasherOpen] = useState<boolean>(false);
   const [flasherNotice, setFlasherNotice] = useState<string>('');
+  const [walkthroughOpen, setWalkthroughOpen] = useState<boolean>(false);
+  const walkthroughVisible = walkthroughOpen && connected;
+
+  /* Start the walkthrough once per browser on the first connection. A disconnect closes it
+   * without a restart; the header Walkthrough button opens it again later. */
+  useEffect(() => {
+    if (!connected) {
+      setWalkthroughOpen(false);
+      return;
+    }
+    if (!walkthroughSeen()) {
+      markWalkthroughSeen();
+      setWalkthroughOpen(true);
+    }
+  }, [connected]);
+
+  /* The walkthrough is portaled into <body>, so making #root inert leaves only its card reachable. */
+  useEffect(() => {
+    const appRoot = document.getElementById('root');
+    if (!appRoot || !walkthroughVisible) return;
+    appRoot.setAttribute('inert', '');
+    return () => appRoot.removeAttribute('inert');
+  }, [walkthroughVisible]);
 
   const handleEnterDfuFlasher = (msg?: string) => {
     setFlasherNotice(msg ?? '');
@@ -114,6 +140,7 @@ export function App() {
               fwVersion={fwVersion}
               handleSaveFlash={handleSaveFlash}
               handleDisconnect={handleDisconnect}
+              onStartWalkthrough={() => setWalkthroughOpen(true)}
             />
 
             {notice && <NoticeBanner notice={notice} setNotice={setNotice} />}
@@ -261,6 +288,12 @@ export function App() {
           </div>
         )}
       </div>
+
+      {walkthroughVisible &&
+        createPortal(
+          <Walkthrough activePage={activePage} onNavigate={setActivePage} onClose={() => setWalkthroughOpen(false)} />,
+          document.body,
+        )}
     </div>
   );
 }
